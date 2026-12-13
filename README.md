@@ -12,6 +12,12 @@ The computer runs the [Phone Link host](https://github.com/enz1m/enzimos-phone-l
   </tr>
 </table>
 
+## Install
+
+[Download the latest signed APK](https://github.com/enz1m/enzimos-remote-android/releases/latest)
+for Android 8 or later. Choose `arm64-v8a` for most phones or `x86_64` for
+64-bit Intel or AMD systems. The release includes SHA-256 checksums.
+
 ## Pair a computer
 
 1. On the computer, open **Settings → Phone Link** and turn on the service.
@@ -39,9 +45,8 @@ set `JAVA_HOME` and `ANDROID_HOME` and run the Gradle wrapper.
 
 The debug APKs are written to `app/build/outputs/apk/debug/` for arm64 and
 x86-64. They install as `com.enzimos.remote.debug` on Android 8 or later.
-`./gradlew :app:assembleRelease` produces unsigned release APKs. Configure
-signing in Android Studio or sign the APKs with Android SDK build tools.
-Keep the release key private and reuse it for updates to `com.enzimos.remote`.
+`./gradlew :app:assembleRelease` produces unsigned release APKs. See
+[Releasing](RELEASING.md) for signing and verification.
 
 The [host signaling protocol](https://github.com/enz1m/enzimos-phone-link/blob/main/docs/signaling-protocol.md)
 documents the messages the app exchanges with the computer.
