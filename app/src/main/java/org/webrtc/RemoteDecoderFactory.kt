@@ -33,7 +33,7 @@ object RemoteDecoderFactory {
                 } else false
                 return object : MediaCodecWrapper {
                     override fun configure(format: MediaFormat, surface: Surface?, crypto: MediaCrypto?, flags: Int) {
-                        val options = com.enzimos.remote.webrtc.DecoderLatencyPolicy.options(name, Build.VERSION.SDK_INT, lowLatency, vendorLowLatency)
+                        val options = dev.enzim.remote.webrtc.DecoderLatencyPolicy.options(name, Build.VERSION.SDK_INT, lowLatency, vendorLowLatency)
                         options.forEach { (key, value) -> format.setInteger(key, value) }
                         Log.i("RemoteDecoder", "configure hardware=$name advertised_low_latency=$lowLatency requested=${options.keys} surface=${surface != null}")
                         platform.configure(format, surface, crypto, flags)

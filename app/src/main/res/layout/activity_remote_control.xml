@@ -229,7 +229,7 @@
             android:paddingHorizontal="12dp"
             android:visibility="gone">
 
-            <com.enzimos.remote.remote.TouchpadView
+            <dev.enzim.remote.remote.TouchpadView
                 android:id="@+id/touchpad"
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
@@ -360,7 +360,7 @@
         </LinearLayout>
     </FrameLayout>
 
-    <com.enzimos.remote.remote.KeyCatcherView
+    <dev.enzim.remote.remote.KeyCatcherView
         android:id="@+id/keyCatcher"
         android:layout_width="1dp"
         android:layout_height="1dp" />

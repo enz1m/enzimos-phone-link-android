@@ -44,7 +44,7 @@ set `JAVA_HOME` and `ANDROID_HOME` and run the Gradle wrapper.
 ```
 
 The debug APKs are written to `app/build/outputs/apk/debug/` for arm64 and
-x86-64. They install as `com.enzimos.remote.debug` on Android 8 or later.
+x86-64. They install as `dev.enzim.remote.debug` on Android 8 or later.
 `./gradlew :app:assembleRelease` produces unsigned release APKs. See
 [Releasing](RELEASING.md) for signing and verification.
 

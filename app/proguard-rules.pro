@@ -20,8 +20,8 @@
 }
 
 # Keep protocol data classes (they use @Serializable)
--keep,includedescriptorclasses class com.enzimos.remote.signaling.**$$serializer { *; }
--keepclassmembers class com.enzimos.remote.signaling.** {
+-keep,includedescriptorclasses class dev.enzim.remote.signaling.**$$serializer { *; }
+-keepclassmembers class dev.enzim.remote.signaling.** {
     *** Companion;
     *** serializer(...);
 }
@@ -39,8 +39,8 @@
 -dontwarn androidx.camera.**
 
 # Keep pairing data classes
--keep,includedescriptorclasses class com.enzimos.remote.pairing.**$$serializer { *; }
--keepclassmembers class com.enzimos.remote.pairing.** {
+-keep,includedescriptorclasses class dev.enzim.remote.pairing.**$$serializer { *; }
+-keepclassmembers class dev.enzim.remote.pairing.** {
     *** Companion;
     *** serializer(...);
 }
@@ -49,8 +49,8 @@
 -keep class androidx.security.crypto.** { *; }
 
 # Cached catalog in the connection manager (@Serializable)
--keep,includedescriptorclasses class com.enzimos.remote.connection.**$$serializer { *; }
--keepclassmembers class com.enzimos.remote.connection.** {
+-keep,includedescriptorclasses class dev.enzim.remote.connection.**$$serializer { *; }
+-keepclassmembers class dev.enzim.remote.connection.** {
     *** Companion;
     *** serializer(...);
 }

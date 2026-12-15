@@ -27,7 +27,7 @@
             android:layout_weight="1"
             android:background="@android:color/black">
 
-            <com.enzimos.remote.video.StreamSurfaceView
+            <dev.enzim.remote.video.StreamSurfaceView
                 android:id="@+id/surfaceVideo"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
@@ -37,14 +37,14 @@
                 android:contentDescription="@string/cd_remote_desktop_stream" />
 
             <!-- On-screen game controller (per-app setting) -->
-            <com.enzimos.remote.ui.GamepadOverlayView
+            <dev.enzim.remote.ui.GamepadOverlayView
                 android:id="@+id/gamepadOverlay"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:visibility="gone" />
 
             <!-- Long-press progress indicator (radial arc during hold) -->
-            <com.enzimos.remote.input.LongPressIndicatorView
+            <dev.enzim.remote.input.LongPressIndicatorView
                 android:id="@+id/longPressIndicator"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
@@ -107,7 +107,7 @@
                 </LinearLayout>
             </LinearLayout>
 
-            <com.enzimos.remote.video.VideoCornerMask
+            <dev.enzim.remote.video.VideoCornerMask
                 android:id="@+id/videoCorners"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent" />

@@ -5,11 +5,11 @@ plugins {
 }
 
 android {
-    namespace = "com.enzimos.remote"
+    namespace = "dev.enzim.remote"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.enzimos.remote"
+        applicationId = "dev.enzim.remote"
         minSdk = 26
         targetSdk = 36
         versionCode = 2

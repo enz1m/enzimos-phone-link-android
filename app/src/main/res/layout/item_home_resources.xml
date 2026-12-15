@@ -78,7 +78,7 @@
                     tools:text="↓ 1.2 MB/s  ↑ 84 KB/s" />
             </LinearLayout>
 
-            <com.enzimos.remote.ui.Sparkline
+            <dev.enzim.remote.ui.Sparkline
                 android:id="@+id/cpuHistory"
                 android:layout_width="match_parent"
                 android:layout_height="44dp"

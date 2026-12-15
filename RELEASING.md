@@ -1,6 +1,6 @@
 # Release enzimOS Remote for Android
 
-Use the original Remote release key for every update to `com.enzimos.remote`.
+Use the original Remote release key for every update to `dev.enzim.remote`.
 Losing it or its password prevents existing installations from updating.
 The signing certificate's SHA-256 fingerprint is
 
@@ -48,7 +48,7 @@ for abi in arm64-v8a x86_64; do
     grep "^Verified using v$scheme scheme .*: true$" <<<"$certs"
   done
   info=$(aapt dump badging "$apk")
-  grep -F "package: name='com.enzimos.remote' versionCode='$code' versionName='$version'" <<<"$info"
+  grep -F "package: name='dev.enzim.remote' versionCode='$code' versionName='$version'" <<<"$info"
   grep -Fx "native-code: '$abi'" <<<"$info"
 done
 (cd "$output" && sha256sum *.apk > SHA256SUMS && sha256sum -c SHA256SUMS)
