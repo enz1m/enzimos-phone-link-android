@@ -52,16 +52,16 @@ object HostUi {
     ).toString().replaceFirstChar { it.lowercase() }
 
     fun appIcon(appId: String): Int = when (appId) {
-        "files-app" -> R.drawable.ic_drawer_file_manager
-        "text-app" -> R.drawable.ic_drawer_text_editor
-        "terminal-emulator" -> R.drawable.ic_drawer_terminal
-        "task-manager-app" -> R.drawable.ic_app_monitor
-        "calendar-app" -> R.drawable.ic_app_calendar
-        "mail-app" -> R.drawable.ic_app_mail
-        "music-app" -> R.drawable.ic_app_music
-        "reader-app" -> R.drawable.ic_app_reader
-        "store-app" -> R.drawable.ic_app_store
-        "remote-app" -> R.drawable.ic_app_remote
+        "enzim-files" -> R.drawable.ic_drawer_file_manager
+        "enzim-text" -> R.drawable.ic_drawer_text_editor
+        "enzim-terminal" -> R.drawable.ic_drawer_terminal
+        "enzim-task-manager" -> R.drawable.ic_app_monitor
+        "enzim-calendar" -> R.drawable.ic_app_calendar
+        "enzim-mail" -> R.drawable.ic_app_mail
+        "enzim-music" -> R.drawable.ic_app_music
+        "enzim-reader" -> R.drawable.ic_app_reader
+        "enzim-store" -> R.drawable.ic_app_store
+        "enzim-remote" -> R.drawable.ic_app_remote
         "desktop" -> R.drawable.ic_remote_desktop
         else -> R.drawable.ic_app_generic
     }

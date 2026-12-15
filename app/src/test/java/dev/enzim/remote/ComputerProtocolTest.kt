@@ -6,12 +6,12 @@ import org.junit.Test
 
 class ComputerProtocolTest {
     @Test fun computerInfoParsesWithoutStartingAStream() {
-        val result = parseHostMessage("""{"type":"computer_info_result","v":1,"computer":{"hostname":"Desk","apps":[{"id":"text-app","name":"Text","available":true}]}}""")
+        val result = parseHostMessage("""{"type":"computer_info_result","v":1,"computer":{"hostname":"Desk","apps":[{"id":"enzim-text","name":"Text","available":true}]}}""")
         assertTrue(result is HostMessage.ComputerInfoResult)
         val info = (result as HostMessage.ComputerInfoResult).msg.computer
         assertEquals("Desk", info.hostname)
         assertNull(info.cpuUsagePercent)
-        assertEquals("text-app", info.apps.single().id)
+        assertEquals("enzim-text", info.apps.single().id)
         assertEquals("computer_info", protocolJson.parseToJsonElement(encodeClientMessage(ComputerInfoRequest())).let {
             kotlinx.serialization.json.Json.decodeFromString<ComputerInfoRequest>(it.toString()).type
         })
@@ -28,8 +28,8 @@ class ComputerProtocolTest {
         assertTrue(encodeClientMessage(StreamStopMessage(sessionId = "text-test")).contains("stream_stop"))
     }
     @Test fun launchUsesAnAppIdNotAHostCommand() {
-        val message = encodeClientMessage(AppLaunchMessage(sessionId = "text-app-123", appId = "text-app", width = 1080, height = 2224, scale = 2.75, refreshHz = 60))
-        assertTrue(message.contains("\"app_id\":\"text-app\""))
+        val message = encodeClientMessage(AppLaunchMessage(sessionId = "enzim-text-123", appId = "enzim-text", width = 1080, height = 2224, scale = 2.75, refreshHz = 60))
+        assertTrue(message.contains("\"app_id\":\"enzim-text\""))
         assertFalse(message.contains("command"))
     }
     @Test fun measuredSurfaceDoesNotSubtractDockOrInsetsTwice() {
