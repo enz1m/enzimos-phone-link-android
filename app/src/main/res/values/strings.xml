@@ -174,12 +174,12 @@
     <string name="pair_connecting_title">Connecting…</string>
     <string name="pair_approve_title">Approve on %1$s</string>
     <string name="pair_approve_body">A notification appeared on the computer. Accept it if it shows this code:</string>
-    <string name="pair_cli_hint">No notification? On the computer run: enzremote-signaling approve %1$s</string>
+    <string name="pair_cli_hint">No notification? On the computer run: phone-link-signaling approve %1$s</string>
     <string name="pair_failed_title">Couldn\'t pair</string>
     <string name="pair_try_again">Try again</string>
     <string name="pair_code_description">Pairing code %1$s</string>
     <string name="scan_title">Scan the pairing code</string>
-    <string name="scan_hint">On the computer, open Remote → Add Phone (or run enzremote-signaling pair) and point the camera at the code.</string>
+    <string name="scan_hint">On the computer, open Remote → Add Phone (or run phone-link-signaling pair) and point the camera at the code.</string>
     <string name="scan_invalid">That isn\'t an enzimOS Remote pairing code.</string>
     <string name="app_generic_name">The app</string>
     <string name="app_closed_on_computer">%1$s was closed on the computer.</string>

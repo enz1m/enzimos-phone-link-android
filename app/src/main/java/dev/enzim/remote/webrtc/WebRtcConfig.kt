@@ -20,7 +20,7 @@ object WebRtcConfig {
     const val MAX_ICE_RESTARTS = 3
 
     /** Data channel label for control messages. */
-    const val DATA_CHANNEL_LABEL = "enzremote-control"
+    const val DATA_CHANNEL_LABEL = "phone-link-control"
 
     /** Data channel ID (negotiated). */
     const val DATA_CHANNEL_ID = 0

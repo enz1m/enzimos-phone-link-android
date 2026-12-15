@@ -20,5 +20,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "enzimos-remote-android"
+rootProject.name = "enzimos-phone-link-android"
 include(":app")

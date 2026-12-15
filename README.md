@@ -14,7 +14,7 @@ The computer runs the [Phone Link host](https://github.com/enz1m/enzimos-phone-l
 
 ## Install
 
-[Download the latest signed APK](https://github.com/enz1m/enzimos-remote-android/releases/latest)
+[Download the latest signed APK](https://github.com/enz1m/enzimos-phone-link-android/releases/latest)
 for Android 8 or later. Choose `arm64-v8a` for most phones or `x86_64` for
 64-bit Intel or AMD systems. The release includes SHA-256 checksums.
 

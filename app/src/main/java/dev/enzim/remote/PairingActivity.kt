@@ -24,7 +24,7 @@ import com.google.android.material.snackbar.Snackbar
 import java.util.concurrent.Executors
 
 /**
- * Scans a pairing QR code shown by `enzremote-signaling pair`.
+ * Scans a pairing QR code shown by `phone-link-signaling pair`.
  *
  * Returns RESULT_OK with [EXTRA_QR] holding the raw, validated payload. The
  * caller performs the pairing handshake (see `PairingFlow`).
