@@ -90,11 +90,12 @@ class ConnectionManager private constructor(private val app: Application) {
         private var pollJob: Job? = null
 
         init {
-            client.onAuthenticated = { _, address ->
+            client.onAuthenticated = { hello, address ->
                 // Never rekey legacy records or pin certificates after hello_ack.
                 if (host.hasValidPin && !hostId.startsWith("legacy:")) {
                     // Keep the name as paired or renamed by the user.
                     store.recordConnected(hostId, address, null)
+                    store.setMeshAddresses(hostId, MeshAddresses.withPort(hello.meshAddrs, address))
                 }
             }
             jobs += scope.launch {
@@ -185,7 +186,7 @@ class ConnectionManager private constructor(private val app: Application) {
         fun update(record: DeviceStore.PairedHost) {
             val credentialsChanged = record.token != host.token || record.fingerprint != host.fingerprint
             host = record
-            client.updateAddresses(record.addresses)
+            client.updateAddresses(record.connectAddresses)
             if (record.requiresRepairing) {
                 client.token = record.token
                 client.pin = record.fingerprint
@@ -199,9 +200,9 @@ class ConnectionManager private constructor(private val app: Application) {
         }
 
         fun start() {
-            if (host.requiresRepairing || host.addresses.isEmpty()) return
+            if (host.requiresRepairing || host.connectAddresses.isEmpty()) return
             if (client.state.value == SignalingClient.State.DISCONNECTED) {
-                client.connect(host.addresses)
+                client.connect(host.connectAddresses)
             } else {
                 client.reconnectNow()
             }
@@ -462,7 +463,7 @@ class ConnectionManager private constructor(private val app: Application) {
             val record = store.getHost(info.hostId) ?: return
             val connection = connections[info.hostId] ?: return
             // Discovered addresses first: they are known reachable right now.
-            connection.client.updateAddresses((info.connectAddresses + record.addresses).distinct())
+            connection.client.updateAddresses((info.connectAddresses + record.connectAddresses).distinct())
             if (connection.client.state.value != SignalingClient.State.CONNECTED) connection.start()
         }
         refreshNearbyFlags()

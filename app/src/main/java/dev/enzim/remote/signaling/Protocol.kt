@@ -596,6 +596,8 @@ data class HelloAckMessage(
     @SerialName("device_token") val deviceToken: String? = null,
     @SerialName("host_id") val hostId: String? = null,
     @SerialName("host_name") val hostName: String? = null,
+    /** The host's private network (Tailscale, NetBird) IPv4 addresses, if any. */
+    @SerialName("mesh_addrs") val meshAddrs: List<String> = emptyList(),
 )
 
 @Serializable

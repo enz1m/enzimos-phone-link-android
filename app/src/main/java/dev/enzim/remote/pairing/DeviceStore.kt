@@ -34,6 +34,7 @@ class DeviceStore(private val context: Context) {
         private const val LEGACY_TOKEN_PREFIX = "token_"
         private const val LEGACY_NAME_PREFIX = "name_"
         private const val MAX_ADDRESSES = 6
+        private const val MAX_MESH_ADDRESSES = 4
         private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
         @Volatile
@@ -58,7 +59,13 @@ class DeviceStore(private val context: Context) {
         val lastConnectedAt: Long = 0,
         /** The host rejected the credential or lacks a certificate pin; the user must pair again. */
         val needsPairing: Boolean = false,
+        /** Private network (Tailscale, NetBird) addresses ("host:port"), tried after [addresses]. */
+        val meshAddresses: List<String> = emptyList(),
     ) {
+        /** Every address to try: LAN hints first, private network addresses last. */
+        val connectAddresses: List<String>
+            get() = (addresses + meshAddresses).distinct()
+
         /** True when the record carries a valid 64-hex SHA-256 certificate pin. */
         val hasValidPin: Boolean
             get() = dev.enzim.remote.signaling.HostTls.isValidPin(fingerprint)
@@ -199,6 +206,14 @@ class DeviceStore(private val context: Context) {
         if (!host.hasValidPin) return
         val merged = (host.addresses + addresses).distinct().take(MAX_ADDRESSES)
         if (merged != host.addresses) saveHost(host.copy(addresses = merged))
+    }
+
+    /** Replace the private network addresses the host reported in `hello_ack`. */
+    fun setMeshAddresses(hostId: String, addresses: List<String>) {
+        val host = getHost(hostId) ?: return
+        if (!host.hasValidPin) return
+        val bounded = addresses.distinct().take(MAX_MESH_ADDRESSES)
+        if (bounded != host.meshAddresses) saveHost(host.copy(meshAddresses = bounded))
     }
 
     /** Replace a pinned record's ID; refuses unpinned records so legacy entries must pair again. */
