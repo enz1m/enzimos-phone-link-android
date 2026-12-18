@@ -4,6 +4,8 @@ Use your phone to open apps or view the desktop on a paired enzimOS computer.
 You can also send files, share clipboard text, and forward phone notifications.
 The computer runs the [Phone Link host](https://github.com/enz1m/enzimos-phone-link).
 
+[Phone Link on enzim.dev](https://enzim.dev/apps/phone-link)
+
 <table>
   <tr>
     <td align="center"><a href="docs/screenshots/launcher.png"><img src="docs/screenshots/launcher.png" width="210" alt="Paired computer, two-minute CPU graph, and enzimOS app icons"></a><br><sub>App launcher</sub></td>
