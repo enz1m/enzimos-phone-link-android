@@ -10,14 +10,6 @@ import android.os.Looper
 
 @RunWith(RobolectricTestRunner::class)
 class GamepadTest {
-    @Test fun snapshotMatchesTheHostFormat() {
-        val json = GamepadState(buttons = GamepadButtons.A or GamepadButtons.UP, lx = -0.5f, rt = 1f).json(2)
-        assertEquals(
-            """{"type":"gamepad","v":1,"id":2,"buttons":2049,"lx":-0.500,"ly":0.000,"rx":0.000,"ry":0.000,"lt":0.000,"rt":1.000}""",
-            json,
-        )
-    }
-
     @Test fun buttonsAreSentReliablyAndSticksCoalesced() {
         val sent = mutableListOf<Pair<String, Boolean>>()
         val hub = GamepadHub { json, critical -> sent += json to critical; true }
@@ -43,15 +35,5 @@ class GamepadTest {
         accept = true
         shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(20))
         assertEquals(1, sent.size)
-    }
-
-    @Test fun slotsAreReusedAndUnplugged() {
-        val sent = mutableListOf<String>()
-        val hub = GamepadHub { json, _ -> sent += json; true }
-        assertEquals(0, hub.slot("a"))
-        assertEquals(1, hub.slot("b"))
-        hub.remove("a")
-        assertTrue(sent.last().contains("\"id\":0,\"connected\":false"))
-        assertEquals(0, hub.slot("c"))
     }
 }

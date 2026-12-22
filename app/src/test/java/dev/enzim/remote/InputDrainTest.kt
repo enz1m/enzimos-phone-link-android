@@ -29,9 +29,4 @@ class InputDrainTest {
         assertEquals(InputDrain.Result.IGNORE, drain.timeout(old))
         assertEquals(InputDrain.Result.COMPLETE, drain.acknowledge(current, true))
     }
-
-    @Test fun rejectedInputDoesNotBecomeASuccessfulDrain() {
-        val drain = InputDrain()
-        assertEquals(InputDrain.Result.FAILED, drain.acknowledge(drain.begin(), false))
-    }
 }

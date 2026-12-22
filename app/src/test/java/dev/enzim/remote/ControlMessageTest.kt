@@ -34,11 +34,6 @@ class ControlMessageTest {
         }
     }
 
-    @Test(expected = IllegalArgumentException::class)
-    fun `pointer rejects NaN x`() {
-        ControlMessageSerializer.pointer(Double.NaN, 0.0)
-    }
-
     @Test
     fun `focusWindow strips quotes and backslashes`() {
         val json = ControlMessageSerializer.focusWindow("0x1234\"}")

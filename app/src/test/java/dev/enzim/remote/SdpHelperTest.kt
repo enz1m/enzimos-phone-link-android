@@ -22,25 +22,10 @@ class SdpHelperTest {
     """.trimIndent()
 
     @Test
-    fun `redact removes IP addresses`() {
+    fun `redact removes addresses credentials and fingerprints`() {
         val redacted = SdpHelper.redact(SAMPLE_SDP)
-        assertFalse(redacted.contains("192.168.1.100"))
-        assertTrue(redacted.contains("[REDACTED-IP]"))
-    }
-
-    @Test
-    fun `redact removes ICE credentials`() {
-        val redacted = SdpHelper.redact(SAMPLE_SDP)
-        assertFalse(redacted.contains("secret123"))
-        assertFalse(redacted.contains("verysecretpassword"))
-        assertTrue(redacted.contains("a=ice-ufrag:[REDACTED]"))
-        assertTrue(redacted.contains("a=ice-pwd:[REDACTED]"))
-    }
-
-    @Test
-    fun `redact removes fingerprint`() {
-        val redacted = SdpHelper.redact(SAMPLE_SDP)
-        assertFalse(redacted.contains("AA:BB:CC:DD"))
-        assertTrue(redacted.contains("a=fingerprint:[REDACTED]"))
+        listOf("192.168.1.100", "secret123", "verysecretpassword", "AA:BB:CC:DD").forEach { assertFalse(redacted.contains(it)) }
+        listOf("[REDACTED-IP]", "a=ice-ufrag:[REDACTED]", "a=ice-pwd:[REDACTED]", "a=fingerprint:[REDACTED]")
+            .forEach { assertTrue(redacted.contains(it)) }
     }
 }

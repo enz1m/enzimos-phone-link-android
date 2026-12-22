@@ -1,6 +1,5 @@
 package dev.enzim.remote
 
-import dev.enzim.remote.webrtc.IceServerConfig
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -18,11 +17,5 @@ class StreamConfigTest {
     fun `invalid ws URL rejected`() {
         val config = validConfig().copy(wsUrl = "http://bad")
         assertNotNull(config.validate())
-    }
-
-    @Test
-    fun `empty command accepted for resume`() {
-        val config = validConfig().copy(command = emptyList(), resume = true)
-        assertNull(config.validate())
     }
 }

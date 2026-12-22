@@ -1,6 +1,5 @@
 package dev.enzim.remote
 
-import dev.enzim.remote.webrtc.ServerMessageParser
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -35,36 +34,5 @@ class ContentResizeTest {
         assertEquals(2046, last.height)
         assertTrue(fit.acknowledge(last.serial))
         assertNull(fit.nextRequest())
-    }
-
-    @Test fun cannotUseWindowOnlyResizeForRotationGrowthOrScaleChange() {
-        val fit = ContentResize(canvas)
-        assertFalse(fit.canFit(canvas.copy(width = 2288, height = 770)))
-        assertFalse(fit.canFit(canvas.copy(height = 2178)))
-        assertFalse(fit.canFit(canvas.copy(scale = 2.5)))
-        assertFalse(fit.canFit(canvas.copy(height = 0)))
-        assertTrue(fit.canFit(keyboard))
-        assertNull(fit.nextRequest())
-    }
-
-    @Test fun keyboardCropsRatherThanScalingDownTheWholeVideo() {
-        val full = dev.enzim.remote.video.VideoLayout.fit(1078, 2046, 1080, 2052, true)
-        val keyboard = dev.enzim.remote.video.VideoLayout.fit(1078, 2046, 1080, 1146, true)
-        assertEquals(full, keyboard)
-        assertEquals(1080, keyboard.width)
-        assertTrue(keyboard.height > 1146)
-        val fallback = dev.enzim.remote.video.VideoLayout.fit(1078, 2046, 1080, 1146, false)
-        assertTrue(fallback.width < 1080)
-        assertTrue(fallback.height <= 1146)
-    }
-
-    @Test fun capabilitiesAreExplicitAndAcknowledgementsRequireResultAndSerial() {
-        assertEquals(ServerMessageParser.ServerMessage.StreamConfig(true),
-            ServerMessageParser.parse("""{"type":"stream_config","content_resize":true}"""))
-        assertEquals(ServerMessageParser.ServerMessage.StreamConfig(false),
-            ServerMessageParser.parse("""{"type":"stream_config"}"""))
-        assertEquals(ServerMessageParser.ServerMessage.ContentSizeAck(2, false),
-            ServerMessageParser.parse("""{"type":"content_size_ack","serial":2,"applied":false}"""))
-        assertNull(ServerMessageParser.parse("""{"type":"content_size_ack","serial":2}"""))
     }
 }

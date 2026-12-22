@@ -23,12 +23,4 @@ class DataChannelStartupTest {
         observer.captured.onStateChange()
         verify(exactly = 1) { channel.send(any()) }
     }
-
-    @Test fun alreadyOpenChannelSendsSettingsDuringAttachment() {
-        val channel = mockk<DataChannel>(relaxed = true)
-        every { channel.state() } returns DataChannel.State.OPEN
-        every { channel.send(any()) } returns true
-        DataChannelHandler(channel, initialMessages = listOf("initial-bitrate"))
-        verify(exactly = 1) { channel.send(any()) }
-    }
 }

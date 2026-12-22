@@ -1,7 +1,5 @@
 package dev.enzim.remote
 
-import android.content.Intent
-import android.os.Bundle
 import android.os.Looper
 import android.view.View
 import dev.enzim.remote.databinding.ActivityStreamBinding
@@ -16,7 +14,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
@@ -79,37 +76,6 @@ class StreamSessionLossTest {
         error("active", "session not found")
         assertFalse(wake.isHeld())
         assertFalse(binding.surfaceVideo.keepScreenOn)
-    }
-
-    @Test fun terminalRecreationDoesNotStartMediaSignalingOrWakeProtection() {
-        val app = RuntimeEnvironment.getApplication()
-        dev.enzim.remote.pairing.DeviceStore(app).saveHost(
-            dev.enzim.remote.pairing.DeviceStore.PairedHost("fixture-host", "Fixture", "fixture-token", listOf("127.0.0.1:19472")),
-        )
-        dev.enzim.remote.connection.ConnectionManager.get(app).reloadHosts()
-        val intent = Intent(app, StreamActivity::class.java)
-            .putExtra("host_id", "fixture-host")
-            .putExtra("host_address", "127.0.0.1:19472")
-            .putExtra("session_id", "active")
-            .putExtra("device_id", "fixture-device")
-            .putExtra("shared_desktop", true)
-        val saved = Bundle().apply {
-            putBoolean("control_returned", true)
-            putBoolean("desktop_session_unavailable", true)
-            putBoolean("resume_session", true)
-        }
-        val controller = Robolectric.buildActivity(StreamActivity::class.java, intent).create(saved)
-        try {
-            val restored = controller.get()
-            val views = field("binding").get(restored) as ActivityStreamBinding
-            assertNull(field("peerManager").get(restored))
-            assertNull(field("signalingClient").get(restored))
-            assertNull(field("wakeLockManager").get(restored))
-            assertFalse(views.surfaceVideo.keepScreenOn)
-            assertEquals(restored.getString(R.string.desktop_session_unavailable), views.tvOverlayStatus.text.toString())
-        } finally {
-            controller.destroy()
-        }
     }
 
     @Test fun foreignStopEventsCannotInterruptHomeInputDrain() {

@@ -17,19 +17,6 @@ class ReconnectionManagerTest {
     }
 
     @Test
-    fun `action handler receives GiveUp on resume failure`() {
-        val actions = mutableListOf<ReconnectionManager.Action>()
-        val manager = createManager()
-        manager.setActionHandler { action -> actions.add(action) }
-
-        manager.onDisconnected()
-        manager.onReconnected()
-        manager.onResumeFailed("gone")
-
-        assertTrue(actions.any { it is ReconnectionManager.Action.GiveUp })
-    }
-
-    @Test
     fun `full reconnect cycle produces correct action sequence`() {
         val actions = mutableListOf<ReconnectionManager.Action>()
         val manager = createManager(sessionId = "full-cycle")

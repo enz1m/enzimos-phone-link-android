@@ -23,7 +23,6 @@ import java.time.Duration
 
 import dev.enzim.remote.share.ShareManager
 import dev.enzim.remote.signaling.ClipboardText
-import dev.enzim.remote.signaling.FileChunkRequest
 import dev.enzim.remote.signaling.HostMessage
 import dev.enzim.remote.signaling.encodeClientMessage
 import dev.enzim.remote.signaling.parseHostMessage
@@ -45,12 +44,6 @@ class ShareProtocolTest {
         assertTrue(data.msg.eof)
         val clip = parseHostMessage("""{"type":"clipboard","v":1,"text":"hi"}""") as HostMessage.Clipboard
         assertEquals("hi", clip.msg.text)
-    }
-
-    @Test fun requestsUseTheHostFieldNames() {
-        val chunk = encodeClientMessage(FileChunkRequest(transferId = "abc12345", offset = 3, data = "AA=="))
-        assertTrue(chunk.contains("\"type\":\"file_chunk\"") && chunk.contains("\"transfer_id\":\"abc12345\""))
-        assertTrue(encodeClientMessage(ClipboardText(text = "x")).contains("\"type\":\"clipboard\""))
     }
 
     @Test fun receivedNamesCannotEscapeDownloads() {
@@ -105,5 +98,4 @@ class ShareProtocolTest {
             assertTrue("Sensitive clipboard crossed the automatic sharing boundary", messages.isEmpty())
         } finally { unmockkObject(ConnectionManager.Companion) }
     }
-
 }

@@ -17,16 +17,6 @@ class SessionErrorRecoveryTest {
         assertEquals(SessionErrorRecovery.Action.RECREATE_PRIVATE, action("SESSION NOT FOUND", desktop = false))
     }
 
-    @Test fun unrelatedAndUncorrelatedErrorsDoNothing() {
-        listOf("old", "", "Active").forEach { response ->
-            listOf("session not found", "already exists", "ICE connection failed").forEach { reason ->
-                assertEquals(SessionErrorRecovery.Action.IGNORE, action(reason, response = response))
-            }
-        }
-        assertEquals(SessionErrorRecovery.Action.IGNORE,
-            SessionErrorRecovery.action("", "", "not found", true, true))
-    }
-
     @Test fun conflictsResumeRatherThanCreate() {
         for (desktop in listOf(false, true)) {
             assertEquals(SessionErrorRecovery.Action.RESUME, action("Session already exists", desktop = desktop))

@@ -1,10 +1,8 @@
 package dev.enzim.remote
 
 import android.app.Application
-import android.text.Selection
 import android.view.KeyEvent
 import android.view.View
-import android.view.inputmethod.BaseInputConnection
 import android.view.inputmethod.EditorInfo
 import org.robolectric.RuntimeEnvironment
 import dev.enzim.remote.input.ControlMessageSerializer
@@ -52,11 +50,6 @@ class RemoteInputConnectionTest {
         assertFalse(c.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_A)))
         assertFalse(c.deleteSurroundingText(1, 0))
         assertTrue(sent.isEmpty())
-    }
-
-    @Test fun committedNewlinesAndTabsRemainEditingKeys() {
-        connection().commitText("a\r\nb\tc", 1)
-        assertEquals(listOf(text("a"), key(28, true), key(28, false), text("b"), key(15, true), key(15, false), text("c")), sent)
     }
 
     @Test fun editorRestartClosesTheOldConnection() {

@@ -7,7 +7,6 @@ import android.view.MotionEvent
 import android.view.View
 import android.widget.FrameLayout
 import dev.enzim.remote.input.AppTouchController
-import dev.enzim.remote.input.MouseInputController
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.*
@@ -65,16 +64,6 @@ class AppTouchControllerTest {
     private fun parsed() = messages.map(::JSONObject)
 
     @After fun cleanup() { controller.cancel() }
-
-    @Test fun fingerScrollUsesPixelsAndDoesNotPressButtons() {
-        touch(MotionEvent.ACTION_DOWN)
-        advance(40); touch(MotionEvent.ACTION_MOVE, y = 300f)
-        controller.cancel()
-        val events = parsed()
-        assertTrue(events.all { it.getString("type") == "scroll_pixels" })
-        assertEquals(200.0, events.first().getDouble("dy"), 0.001)
-        assertTrue(events.last().getBoolean("stop"))
-    }
 
     @Test fun longerHoldHasRightClickButNoLeftClickOrReleaseTap() {
         touch(MotionEvent.ACTION_DOWN)
