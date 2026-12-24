@@ -15,7 +15,7 @@ object HostUi {
         context,
         when (status) {
             Status.ONLINE -> R.color.status_connected
-            Status.CONNECTING -> R.color.status_connecting
+            Status.CONNECTING, Status.LOCKED -> R.color.status_connecting
             Status.OFFLINE -> R.color.status_disconnected
             Status.NEEDS_PAIRING -> R.color.status_error
         },
@@ -32,6 +32,7 @@ object HostUi {
     fun statusText(context: Context, state: HostState, detailed: Boolean = true): String = when (state.status) {
         Status.ONLINE -> context.getString(R.string.home_status_online)
         Status.CONNECTING -> context.getString(R.string.home_status_connecting)
+        Status.LOCKED -> context.getString(R.string.home_status_locked)
         Status.NEEDS_PAIRING -> context.getString(R.string.home_status_needs_pairing)
         Status.OFFLINE -> {
             val last = state.host.lastConnectedAt

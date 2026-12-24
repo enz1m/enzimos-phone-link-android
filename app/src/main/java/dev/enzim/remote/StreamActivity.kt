@@ -1190,7 +1190,7 @@ class StreamActivity : AppCompatActivity() {
                         }
                     }
                     SignalingClient.State.RECONNECTING -> {
-                        showConnectingOverlay("Reconnecting to signaling...")
+                        showConnectingOverlay(getString(if (client.hostLocked) R.string.stream_computer_locked else R.string.stream_reconnecting))
                     }
                     SignalingClient.State.DISCONNECTED -> {
                         showConnectingOverlay("Disconnected", showRetry = true)

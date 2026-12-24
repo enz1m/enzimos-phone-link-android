@@ -42,6 +42,8 @@ class SignalingClient(
         private const val CONNECT_TIMEOUT_MS = 4_000L
         /** Delay between starting successive candidate addresses. */
         private const val CANDIDATE_STAGGER_MS = 250L
+        /** WebSocket close code of a computer that is locked. */
+        private const val CLOSE_LOCKED = 4423
         /** Token sent when no auth/pairing token is available. The server
          *  protocol layer requires a non-empty token (1-512 chars); when
          *  auth is disabled any non-empty value is accepted. */
@@ -79,6 +81,11 @@ class SignalingClient(
     private val _lastReject = MutableStateFlow<HelloRejectMessage?>(null)
     /** The most recent authentication rejection (cleared on success). */
     val lastReject: StateFlow<HelloRejectMessage?> = _lastReject
+
+    /** The computer answers but refuses phones until someone unlocks it. */
+    @Volatile
+    var hostLocked = false
+        private set
 
     @Volatile
     private var webSocket: WebSocket? = null
@@ -479,7 +486,10 @@ class SignalingClient(
 
             override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
                 Log.i(TAG, "WebSocket closed: $code $reason")
-                if (mine && gen == generation.get()) handleDisconnect()
+                if (mine && gen == generation.get()) {
+                    hostLocked = code == CLOSE_LOCKED
+                    handleDisconnect()
+                }
             }
 
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
@@ -490,7 +500,10 @@ class SignalingClient(
                 } else if (!won.get()) {
                     Log.i(TAG, "Candidate ${index + 1}/$total unreachable: ${t.javaClass.simpleName}")
                     // Last candidate of the round failed: back off.
-                    if (remaining.decrementAndGet() <= 0 && !won.get()) handleDisconnect()
+                    if (remaining.decrementAndGet() <= 0 && !won.get()) {
+                        hostLocked = false
+                        handleDisconnect()
+                    }
                 }
             }
         })
@@ -508,6 +521,7 @@ class SignalingClient(
                 reconnectAttempts.set(0)
                 reconnecting.set(false)
                 _lastReject.value = null
+                hostLocked = false
                 connectedAddress?.let { onAuthenticated?.invoke(msg.msg, it) }
                 _state.value = State.CONNECTED
                 startPingLoop()

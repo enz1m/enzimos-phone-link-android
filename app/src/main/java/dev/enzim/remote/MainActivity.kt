@@ -348,9 +348,10 @@ class MainActivity : AppCompatActivity() {
                 card.statusAction.setText(R.string.home_pair_again)
                 card.statusAction.setOnClickListener { repair(state) }
             } else {
-                card.statusIcon.setImageResource(R.drawable.ic_link_off)
-                card.statusTitle.text = getString(R.string.home_offline_title, state.name)
-                card.statusBody.setText(R.string.home_offline_body)
+                val locked = state.status == Status.LOCKED
+                card.statusIcon.setImageResource(if (locked) R.drawable.ic_lock else R.drawable.ic_link_off)
+                card.statusTitle.text = getString(if (locked) R.string.home_locked_title else R.string.home_offline_title, state.name)
+                card.statusBody.setText(if (locked) R.string.home_locked_body else R.string.home_offline_body)
                 card.statusAction.setText(R.string.home_try_now)
                 card.statusAction.setOnClickListener {
                     manager.connection(state.hostId)?.start()

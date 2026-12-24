@@ -110,6 +110,11 @@
     <string name="home_status_needs_pairing">Needs pairing</string>
     <string name="home_offline_title">%1$s is offline</string>
     <string name="home_offline_body">Make sure it\'s on, awake and on the same network. It will connect automatically when it\'s available.</string>
+    <string name="home_status_locked">Locked</string>
+    <string name="home_locked_title">%1$s is locked</string>
+    <string name="home_locked_body">Unlock it to use it from this phone. It will connect automatically.</string>
+    <string name="stream_computer_locked">The computer is locked. Unlock it to continue.</string>
+    <string name="stream_reconnecting">Reconnecting…</string>
     <string name="home_needs_pairing_title">Pair %1$s again</string>
     <string name="home_needs_pairing_body">This computer no longer recognizes this phone. It may have been unpaired on the computer.</string>
     <string name="home_needs_pairing_unpinned_body">A security update changed how this phone connects. Tap Pair again, then approve the request on the computer.</string>

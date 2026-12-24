@@ -41,7 +41,7 @@ class ConnectionManager private constructor(private val app: Application) {
     /** Hosts that stream H.265 (from their computer info). */
     private val codecPrefs = app.getSharedPreferences("host_codecs", android.content.Context.MODE_PRIVATE)
 
-    enum class Status { OFFLINE, CONNECTING, ONLINE, NEEDS_PAIRING }
+    enum class Status { OFFLINE, LOCKED, CONNECTING, ONLINE, NEEDS_PAIRING }
 
     /** Observable state of one paired computer. */
     data class HostState(
@@ -107,7 +107,11 @@ class ConnectionManager private constructor(private val app: Application) {
                         SignalingClient.State.CONNECTING,
                         SignalingClient.State.AUTHENTICATING,
                         SignalingClient.State.RECONNECTING ->
-                            if (client.currentReconnectAttempt() >= 2) Status.OFFLINE else Status.CONNECTING
+                            when {
+                                client.hostLocked -> Status.LOCKED
+                                client.currentReconnectAttempt() >= 2 -> Status.OFFLINE
+                                else -> Status.CONNECTING
+                            }
                         SignalingClient.State.DISCONNECTED ->
                             if (client.lastReject.value?.notPaired == true) Status.NEEDS_PAIRING else Status.OFFLINE
                     }
