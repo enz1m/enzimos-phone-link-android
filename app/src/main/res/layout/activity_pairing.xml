@@ -16,11 +16,19 @@
 
     <!-- Viewfinder -->
     <View
+        android:id="@+id/viewfinder"
         android:layout_width="260dp"
         android:layout_height="260dp"
         android:layout_gravity="center"
         android:background="@drawable/bg_viewfinder"
         android:importantForAccessibility="no" />
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/cameraAction"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:visibility="gone" />
 
     <LinearLayout
         android:id="@+id/header"

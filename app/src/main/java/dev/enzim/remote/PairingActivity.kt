@@ -3,7 +3,9 @@ package dev.enzim.remote
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Bundle
+import android.provider.Settings
 import android.util.Log
 import android.view.HapticFeedbackConstants
 import androidx.activity.enableEdgeToEdge
@@ -16,6 +18,7 @@ import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.isVisible
 import androidx.core.view.updatePadding
 import dev.enzim.remote.databinding.ActivityPairingBinding
 import dev.enzim.remote.pairing.QrCodeData
@@ -24,7 +27,7 @@ import com.google.android.material.snackbar.Snackbar
 import java.util.concurrent.Executors
 
 /**
- * Scans a pairing QR code shown by `phone-link-signaling pair`.
+ * Scans the pairing QR code shown in the computer's Phone Link settings.
  *
  * Returns RESULT_OK with [EXTRA_QR] holding the raw, validated payload. The
  * caller performs the pairing handshake (see `PairingFlow`).
@@ -46,10 +49,9 @@ class PairingActivity : AppCompatActivity() {
     private val cameraPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) { granted ->
-        if (granted) startCamera() else {
-            binding.tvPairingStatus.setText(R.string.pairing_error_camera)
-        }
+        if (granted) startCamera() else showCameraRefused()
     }
+    private var cameraStarted = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -66,13 +68,36 @@ class PairingActivity : AppCompatActivity() {
         }
 
         if (!packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)) {
-            binding.tvPairingStatus.text = "No camera available for QR scanning"
+            binding.tvPairingStatus.setText(R.string.scan_no_camera)
             return
         }
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
             startCamera()
         } else {
             cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // The permission can be granted in system settings while this screen is in the background.
+        if (binding.cameraAction.isVisible &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+        ) startCamera()
+    }
+
+    private fun showCameraRefused() {
+        val canAskAgain = shouldShowRequestPermissionRationale(Manifest.permission.CAMERA)
+        binding.tvPairingStatus.setText(R.string.pairing_error_camera)
+        binding.viewfinder.isVisible = false
+        binding.cameraAction.isVisible = true
+        binding.cameraAction.setText(if (canAskAgain) R.string.scan_allow_camera else R.string.open_settings)
+        binding.cameraAction.setOnClickListener {
+            if (canAskAgain) {
+                cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+            } else {
+                startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
+            }
         }
     }
 
@@ -100,6 +125,11 @@ class PairingActivity : AppCompatActivity() {
     }
 
     private fun startCamera() {
+        if (cameraStarted) return
+        cameraStarted = true
+        binding.cameraAction.isVisible = false
+        binding.viewfinder.isVisible = true
+        binding.tvPairingStatus.setText(R.string.scan_hint)
         val cameraProviderFuture = ProcessCameraProvider.getInstance(this)
         cameraProviderFuture.addListener({
             val cameraProvider = cameraProviderFuture.get()
@@ -116,7 +146,7 @@ class PairingActivity : AppCompatActivity() {
                 Log.i(TAG, "Camera started for QR scanning")
             } catch (e: Exception) {
                 Log.e(TAG, "Camera bind failed", e)
-                binding.tvPairingStatus.text = "Couldn't start the camera: ${e.message}"
+                binding.tvPairingStatus.setText(R.string.scan_camera_failed)
             }
         }, ContextCompat.getMainExecutor(this))
     }

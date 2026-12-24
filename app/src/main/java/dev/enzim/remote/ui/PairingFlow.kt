@@ -61,7 +61,7 @@ class PairingFlow(
                         binding.code.text = spaced
                         binding.code.contentDescription = activity.getString(R.string.pair_code_description, event.code.toList().joinToString(" "))
                         binding.code.visibility = View.VISIBLE
-                        binding.hint.text = activity.getString(R.string.pair_cli_hint, event.code)
+                        binding.hint.text = activity.getString(R.string.pair_no_notification_hint)
                         binding.hint.visibility = View.VISIBLE
                     }
                     is PairingSession.Event.Paired -> {
