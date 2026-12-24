@@ -80,21 +80,21 @@ class StreamActivity : AppCompatActivity() {
                 when {
                     raw.contains("max_sessions", ignoreCase = true) ||
                         raw.contains("maximum sessions", ignoreCase = true) ->
-                        "Too many active sessions. Try again later."
+                        "Too many apps are open on the computer. Close one and try again."
                     raw.contains("not found", ignoreCase = true) ||
                         raw.contains("no such", ignoreCase = true) ->
-                        "Session is no longer available. Tap Retry."
+                        "This app is no longer open. Tap Retry."
                     raw.contains("auth", ignoreCase = true) ||
                         raw.contains("token", ignoreCase = true) ->
-                        "Authentication failed. Check your pairing."
+                        "This phone isn't paired with the computer any more."
                     raw.contains("rate limit", ignoreCase = true) ->
-                        "Sending too fast. Please wait."
+                        "Please wait a moment and try again."
                     raw.contains("timeout", ignoreCase = true) ->
-                        "Connection timed out. Tap Retry."
+                        "The computer didn't respond. Tap Retry."
                     else -> raw // Pass through unrecognized errors
                 }
             } else {
-                "$title: $suggestion"
+                "$title. $suggestion"
             }
         }
     }
@@ -694,7 +694,7 @@ class StreamActivity : AppCompatActivity() {
                     is NetworkMonitor.NetworkEvent.Lost -> {
                         Log.w(TAG, "Network lost")
                         runOnUiThread {
-                            showConnectingOverlay("Network connection lost...")
+                            showConnectingOverlay("Your phone is offline…")
                         }
                     }
                     is NetworkMonitor.NetworkEvent.Available -> {
@@ -923,7 +923,7 @@ class StreamActivity : AppCompatActivity() {
                 reconnecting.set(false)
                 closeLocalMedia()
                 client.stopStream(sessionId)
-                showConnectingOverlay("Desktop stream did not pause", showRetry = true)
+                showConnectingOverlay("The computer didn't respond", showRetry = true)
             }
         }
     }
@@ -982,7 +982,7 @@ class StreamActivity : AppCompatActivity() {
             showConnectingOverlay("Fitting app to your screen…")
             sendViewport(viewport)
         } else {
-            showConnectingOverlay("Starting stream…")
+            showConnectingOverlay("Starting video…")
             signalingClient?.startStream(sessionId)
         }
     }
@@ -1083,7 +1083,7 @@ class StreamActivity : AppCompatActivity() {
                             binding.surfaceVideo.addFrameListener({ hideConnectingOverlay() }, 0f)
                         }
                         IceConnectionState.DISCONNECTED -> {
-                            showConnectingOverlay("Reconnecting...")
+                            showConnectingOverlay("Reconnecting…")
                             // Schedule reconnect if ICE doesn't recover.
                             iceDisconnectHandler.removeCallbacks(iceDisconnectRunnable)
                             if (preferences.autoReconnect) {
@@ -1095,13 +1095,13 @@ class StreamActivity : AppCompatActivity() {
                         }
                         IceConnectionState.FAILED -> {
                             iceDisconnectHandler.removeCallbacks(iceDisconnectRunnable)
-                            showConnectingOverlay("Connection failed", showRetry = true)
+                            showConnectingOverlay("Couldn't reach the computer", showRetry = true)
                             hapticFeedback?.vibrate(HapticFeedback.DISCONNECT_VIBRATE_MS)
                             scheduleMediaRecovery()
                         }
                         IceConnectionState.CLOSED -> {
                             iceDisconnectHandler.removeCallbacks(iceDisconnectRunnable)
-                            showConnectingOverlay("Connection closed", showRetry = true)
+                            showConnectingOverlay("Connection lost", showRetry = true)
                         }
                         else -> {}
                     }
@@ -1111,7 +1111,7 @@ class StreamActivity : AppCompatActivity() {
             override fun onError(message: String) {
                 Log.e(TAG, "PeerManager error: $message")
                 runOnUiThread {
-                    if (!controlReturned) showConnectingOverlay("Error: $message")
+                    if (!controlReturned) showConnectingOverlay("The connection couldn't start", showRetry = true)
                 }
             }
         })
@@ -1121,7 +1121,7 @@ class StreamActivity : AppCompatActivity() {
         val eglCtx = peerManager?.getEglBaseContext()
         if (eglCtx == null) {
             Log.e(TAG, "EGL context is null — GPU initialization failed")
-            showConnectingOverlay("GPU initialization failed", showRetry = true)
+            showConnectingOverlay("This phone couldn't start video", showRetry = true)
             return
         }
         binding.surfaceVideo.init(eglCtx, object : org.webrtc.RendererCommon.RendererEvents {
@@ -1181,11 +1181,11 @@ class StreamActivity : AppCompatActivity() {
                         if (sessionEstablished) {
                             // Reconnection — try resuming the existing session
                             // (keeps compositor and app alive).
-                            showConnectingOverlay("Resuming session...")
+                            showConnectingOverlay("Reconnecting…")
                             client.resumeSession(sessionId)
                         } else {
                             // First connection — create a new session.
-                            showConnectingOverlay("Creating session...")
+                            showConnectingOverlay("Opening…")
                             requestAppSession()
                         }
                     }
@@ -1193,7 +1193,7 @@ class StreamActivity : AppCompatActivity() {
                         showConnectingOverlay(getString(if (client.hostLocked) R.string.stream_computer_locked else R.string.stream_reconnecting))
                     }
                     SignalingClient.State.DISCONNECTED -> {
-                        showConnectingOverlay("Disconnected", showRetry = true)
+                        showConnectingOverlay("Connection lost", showRetry = true)
                     }
                     else -> {}
                 }
@@ -1344,7 +1344,7 @@ class StreamActivity : AppCompatActivity() {
 
             is HostMessage.StreamStarted -> {
                 Log.i(TAG, "Stream started for $sessionId")
-                showConnectingOverlay("Negotiating WebRTC...")
+                showConnectingOverlay("Starting video…")
                 intervalStats.reset()
                 binding.surfaceVideo.addFrameListener({ hideConnectingOverlay() }, 0f)
                 // Create peer connection and wait for SDP offer
@@ -1377,7 +1377,7 @@ class StreamActivity : AppCompatActivity() {
                     signalingClient?.resumeSession(sessionId)
                     return
                 }
-                showConnectingOverlay("Stream stopped: ${msg.msg.reason}", showRetry = true)
+                showConnectingOverlay("The computer stopped the video", showRetry = true)
                 peerManager?.close()
                 dataChannelHandler?.close()
                 dataChannelHandler = null

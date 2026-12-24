@@ -20,34 +20,34 @@ object ErrorCatalog {
         return when {
             // Authentication errors
             lower.contains("invalid token") || lower.contains("authentication failed") ->
-                "Authentication Failed" to "Check your pairing token or re-scan the QR code."
+                "This phone isn't paired" to "Pair it with the computer again."
 
             lower.contains("duplicate device") ->
-                "Already Connected" to "This device is already connected. Disconnect first or use a different device ID."
+                "Already connected" to "This phone is already connected to the computer."
 
             // Session errors
             lower.contains("max") && lower.contains("session") ->
-                "Session Limit Reached" to "The host has too many active sessions. Stop an existing session first."
+                "Too many apps are open" to "Close one on the computer or phone and try again."
 
             lower.contains("not found") && lower.contains("session") ->
-                "Session Not Found" to "The session may have been stopped or expired. Refresh the session list."
+                "This app is no longer open" to "Open it again from Home."
 
             lower.contains("not the owner") ->
-                "Not Session Owner" to "Another device owns this session. Use 'Resume' to take ownership."
+                "In use" to "Another phone is using this app."
 
             // Connection errors
             lower.contains("rate limit") ->
-                "Too Many Requests" to "Slow down and try again in a few seconds."
+                "Too many requests" to "Try again in a few seconds."
 
             lower.contains("timeout") ->
-                "Connection Timeout" to "The host did not respond in time. Check network connectivity."
+                "The computer didn't respond" to "Check that it is on and on the same network."
 
             lower.contains("version") && lower.contains("unsupported") ->
-                "Version Mismatch" to "The host and client protocol versions don't match. Update the app."
+                "Update needed" to "Update this app and the computer to the latest version."
 
             // Validation errors
             lower.contains("invalid") && lower.contains("dimension") ->
-                "Invalid Screen Size" to "The requested screen dimensions are not supported."
+                "This screen size isn't supported" to "Choose another size in the app's settings."
 
             lower.contains("invalid") && lower.contains("session_id") ->
                 "Invalid Session Name" to "Session names must use lowercase letters, numbers, hyphens, or underscores."
@@ -57,14 +57,14 @@ object ErrorCatalog {
 
             // WebRTC errors
             lower.contains("sdp") || lower.contains("offer") || lower.contains("answer") ->
-                "Negotiation Error" to "WebRTC session negotiation failed. Try reconnecting."
+                "The video couldn't start" to "Try again."
 
             lower.contains("ice") && lower.contains("failed") ->
-                "Connection Failed" to "Could not establish a peer-to-peer connection. Check firewall settings."
+                "Couldn't reach the computer" to "Check the network and the computer's firewall."
 
             // Generic
             lower.contains("connection") && lower.contains("error") ->
-                "Connection Error" to "An error occurred. Check your network and try again."
+                "Connection problem" to "Check your network and try again."
 
             else ->
                 "Error" to error
