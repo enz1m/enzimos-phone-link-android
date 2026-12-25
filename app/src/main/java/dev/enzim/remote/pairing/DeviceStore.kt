@@ -61,7 +61,15 @@ class DeviceStore(private val context: Context) {
         val needsPairing: Boolean = false,
         /** Private network (Tailscale, NetBird) addresses ("host:port"), tried after [addresses]. */
         val meshAddresses: List<String> = emptyList(),
+        /** Name the computer last gave itself; [name] differs once the user renames it here. */
+        val reportedName: String? = null,
     ) {
+        /** The record after the computer reported [reported] as its name. */
+        fun withReportedName(reported: String?): PairedHost {
+            if (reported.isNullOrBlank() || reported == reportedName) return this
+            return copy(name = if (name == reportedName) reported else name, reportedName = reported)
+        }
+
         /** Every address to try: LAN hints first, private network addresses last. */
         val connectAddresses: List<String>
             get() = (addresses + meshAddresses).distinct()
@@ -187,12 +195,11 @@ class DeviceStore(private val context: Context) {
     }
 
     /** Record a successful connection through [address]. */
-    fun recordConnected(hostId: String, address: String, name: String?) {
+    fun recordConnected(hostId: String, address: String, reportedName: String?) {
         val host = getHost(hostId) ?: return
         if (!host.hasValidPin) return
         saveHost(
-            host.copy(
-                name = name?.takeIf { it.isNotBlank() } ?: host.name,
+            host.withReportedName(reportedName).copy(
                 addresses = withAddress(host.addresses, address),
                 lastConnectedAt = System.currentTimeMillis(),
                 needsPairing = false,

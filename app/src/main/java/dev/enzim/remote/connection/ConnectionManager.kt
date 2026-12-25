@@ -93,9 +93,9 @@ class ConnectionManager private constructor(private val app: Application) {
             client.onAuthenticated = { hello, address ->
                 // Never rekey legacy records or pin certificates after hello_ack.
                 if (host.hasValidPin && !hostId.startsWith("legacy:")) {
-                    // Keep the name as paired or renamed by the user.
-                    store.recordConnected(hostId, address, null)
+                    store.recordConnected(hostId, address, hello.hostName)
                     store.setMeshAddresses(hostId, MeshAddresses.withPort(hello.meshAddrs, address))
+                    if (store.getHost(hostId)?.name != host.name) scope.launch { reloadHosts() }
                 }
             }
             jobs += scope.launch {
