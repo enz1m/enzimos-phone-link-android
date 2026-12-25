@@ -1063,6 +1063,8 @@ class StreamActivity : AppCompatActivity() {
                     contentResize = null
                     contentResizeTimeout?.cancel()
                     inputDrainSupported = false
+                    // A newer connection may already have disposed of this one.
+                    if (runCatching { dc.state() }.isFailure) return@runOnUiThread
                     controlChannel = dc
                     dataChannelHandler = DataChannelHandler(dc, initialMessages = listOf(
                         """{"type":"stream_config","v":1}""",
