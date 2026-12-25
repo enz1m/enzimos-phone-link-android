@@ -15,6 +15,7 @@ import android.util.Base64
 import android.util.Log
 import android.webkit.MimeTypeMap
 import androidx.core.content.FileProvider
+import dev.enzim.remote.R
 import dev.enzim.remote.connection.ConnectionManager
 import dev.enzim.remote.settings.Preferences
 import dev.enzim.remote.signaling.ClipboardSyncRequest
@@ -38,10 +39,12 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.io.InputStream
 import java.io.OutputStream
@@ -213,7 +216,12 @@ class ShareManager private constructor(private val app: Application) {
     }
 
     private suspend fun send(transfer: Transfer, input: InputStream, mime: String?) {
-        val client = connections.connection(transfer.hostId)?.client ?: throw IllegalStateException("Computer is offline")
+        // Choosing files in another app can outlast the link.
+        withTimeoutOrNull(RECONNECT_TIMEOUT_MS) {
+            connections.hosts.first { hosts -> hosts.any { it.hostId == transfer.hostId && it.status == ConnectionManager.Status.ONLINE } }
+        } ?: throw IllegalStateException(app.getString(R.string.transfer_offline, transfer.hostName))
+        val client = connections.connection(transfer.hostId)?.client
+            ?: throw IllegalStateException(app.getString(R.string.transfer_offline, transfer.hostName))
         val replyChannel = Channel<FileMessage>(Channel.UNLIMITED).also { replies[transfer.id] = it }
         suspend fun reply(): FileMessage = withTimeout(REPLY_TIMEOUT_MS) { replyChannel.receive() }.also {
             if (it.type == "file_error" || it.type == "file_cancelled") throw IllegalStateException(it.reason ?: "The computer stopped the transfer")
@@ -394,6 +402,7 @@ class ShareManager private constructor(private val app: Application) {
         /** Pieces in flight per transfer. */
         const val WINDOW = 8
         private const val REPLY_TIMEOUT_MS = 30_000L
+        private const val RECONNECT_TIMEOUT_MS = 15_000L
         private val random = SecureRandom()
 
         @Volatile private var instance: ShareManager? = null

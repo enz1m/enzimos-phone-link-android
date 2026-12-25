@@ -8,6 +8,8 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.widget.Toast
+import androidx.core.content.ContextCompat
 import dev.enzim.remote.MainActivity
 import dev.enzim.remote.R
 
@@ -27,7 +29,10 @@ class TransferNotifications(private val context: Context) {
 
     fun update(transfer: ShareManager.Transfer) {
         if (android.os.Build.VERSION.SDK_INT >= 33 &&
-            context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
+            context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            if (transfer.phase != ShareManager.Phase.ACTIVE) toast(transfer)
+            return
+        }
         val now = System.currentTimeMillis()
         if (transfer.phase == ShareManager.Phase.ACTIVE) {
             // Progress at most twice a second (notification rate limits).
@@ -40,13 +45,23 @@ class TransferNotifications(private val context: Context) {
         manager.notify(transfer.id.hashCode(), build(transfer))
     }
 
-    private fun build(t: ShareManager.Transfer): Notification {
+    /** Results still show when the user refused notifications. */
+    private fun toast(t: ShareManager.Transfer) {
+        val text = listOfNotNull(title(t), t.error).joinToString(". ")
+        ContextCompat.getMainExecutor(context).execute { Toast.makeText(context, text, Toast.LENGTH_LONG).show() }
+    }
+
+    private fun title(t: ShareManager.Transfer): String {
         val sending = t.direction == ShareManager.Direction.SEND
-        val title = when (t.phase) {
+        return when (t.phase) {
             ShareManager.Phase.ACTIVE -> context.getString(if (sending) R.string.transfer_sending else R.string.transfer_receiving, t.name)
             ShareManager.Phase.DONE -> context.getString(if (sending) R.string.transfer_sent else R.string.transfer_received, t.name)
             ShareManager.Phase.FAILED -> context.getString(R.string.transfer_failed, t.name)
         }
+    }
+
+    private fun build(t: ShareManager.Transfer): Notification {
+        val sending = t.direction == ShareManager.Direction.SEND
         val text = when (t.phase) {
             ShareManager.Phase.FAILED -> t.error ?: ""
             ShareManager.Phase.DONE -> context.getString(if (sending) R.string.transfer_to else R.string.transfer_from_saved, t.hostName)
@@ -58,7 +73,7 @@ class TransferNotifications(private val context: Context) {
         } ?: Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
         val builder = Notification.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_transfer)
-            .setContentTitle(title)
+            .setContentTitle(title(t))
             .setContentText(text)
             .setOnlyAlertOnce(true)
             .setContentIntent(PendingIntent.getActivity(context, t.id.hashCode(), open,

@@ -234,6 +234,7 @@
     <string name="transfer_sent">Sent %1$s</string>
     <string name="transfer_received">Received %1$s</string>
     <string name="transfer_failed">Could not transfer %1$s</string>
+    <string name="transfer_offline">%1$s is offline</string>
     <string name="transfer_to">To %1$s</string>
     <string name="transfer_from">From %1$s</string>
     <string name="transfer_from_saved">From %1$s · saved to Downloads</string>

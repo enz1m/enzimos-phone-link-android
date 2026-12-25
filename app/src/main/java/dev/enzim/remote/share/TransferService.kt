@@ -11,7 +11,6 @@ import android.util.Log
 import androidx.core.app.ServiceCompat
 import dev.enzim.remote.R
 import dev.enzim.remote.connection.ConnectionManager
-import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Keeps the process and its computer links alive while files transfer, so
@@ -32,30 +31,43 @@ class TransferService : Service() {
         } catch (error: Exception) {
             Log.w(TAG, "Could not keep transfers in the foreground: ${error.message}")
         }
-        if (active.get() == 0) stopSelf()
+        starting = false
+        if (active == 0) stopSelf() else running = this
         return START_NOT_STICKY
     }
 
+    override fun onDestroy() {
+        if (running === this) running = null
+        super.onDestroy()
+    }
+
+    /** State is only touched on the main thread. */
     companion object {
         private const val TAG = "TransferService"
         private const val NOTIFICATION_ID = 7401
-        private val active = AtomicInteger()
-
         private val main = android.os.Handler(android.os.Looper.getMainLooper())
+        private var active = 0
+        private var starting = false
+        private var running: TransferService? = null
 
         fun hold(context: Context) {
-            if (active.getAndIncrement() == 0) {
-                main.post { ConnectionManager.get(context).acquireLease() }
-                runCatching { context.startForegroundService(Intent(context, TransferService::class.java)) }
+            main.post {
+                if (active++ > 0) return@post
+                ConnectionManager.get(context).acquireLease()
+                if (starting) return@post
+                starting = runCatching { context.startForegroundService(Intent(context, TransferService::class.java)) }
                     .onFailure { Log.w(TAG, "Transfer service not started: ${it.message}") }
+                    .isSuccess
             }
         }
 
+        /** Android kills the app if a service is stopped before it could go to the foreground. */
         fun release(context: Context) {
-            if (active.decrementAndGet() <= 0) {
-                active.set(0)
-                main.post { ConnectionManager.get(context).releaseLease() }
-                context.stopService(Intent(context, TransferService::class.java))
+            main.post {
+                if (--active > 0) return@post
+                ConnectionManager.get(context).releaseLease()
+                running?.stopSelf()
+                running = null
             }
         }
     }
