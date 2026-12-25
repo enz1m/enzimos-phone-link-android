@@ -121,7 +121,6 @@ class ConnectionManager private constructor(private val app: Application) {
                         refresh()
                         dev.enzim.remote.share.ShareManager.get(app).onConnected(client)
                         dev.enzim.remote.phone.PhoneFeatures.get(app).onConnected(client)
-                        dev.enzim.remote.phone.SmsBridge.get(app).onConnected(client)
                     }
                     syncPolling()
                 }
@@ -160,7 +159,6 @@ class ConnectionManager private constructor(private val app: Application) {
                         is HostMessage.File, is HostMessage.Clipboard ->
                             dev.enzim.remote.share.ShareManager.get(app).onMessage(hostId, message)
                         is HostMessage.Uplink -> dev.enzim.remote.uplink.UplinkService.onMessage(message)
-                        is HostMessage.SmsRequest -> dev.enzim.remote.phone.SmsBridge.get(app).handle(hostId, message.msg)
                         is HostMessage.NotificationAction, is HostMessage.NotificationDismiss, is HostMessage.Ring ->
                             dev.enzim.remote.phone.PhoneFeatures.get(app).onMessage(message)
                         is HostMessage.Unpaired -> {

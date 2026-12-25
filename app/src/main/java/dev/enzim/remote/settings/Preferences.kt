@@ -129,11 +129,6 @@ class Preferences(context: Context) {
         get() = prefs.getBoolean("mirror_notifications", true)
         set(value) = prefs.edit { putBoolean("mirror_notifications", value) }
 
-    /** Let computers read and send this phone's text messages. */
-    var smsSharing: Boolean
-        get() = prefs.getBoolean("sms_sharing", false)
-        set(value) = prefs.edit { putBoolean("sms_sharing", value) }
-
     /** Two-way clipboard sharing with connected computers. */
     var clipboardSharing: Boolean
         get() = prefs.getBoolean("clipboard_sharing", true)

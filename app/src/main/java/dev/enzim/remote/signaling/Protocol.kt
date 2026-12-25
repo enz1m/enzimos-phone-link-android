@@ -451,25 +451,6 @@ data class UplinkHostMessage(
     val event: kotlinx.serialization.json.JsonObject? = null,
 )
 
-// ── Text messages for the computer ──
-
-@Serializable
-data class SmsStatusMessage(val type: String = "sms_status", val v: Int = PROTOCOL_VERSION, val enabled: Boolean, val changed: Boolean = false)
-
-@Serializable
-data class SmsResultMessage(
-    val type: String = "sms_result",
-    val v: Int = PROTOCOL_VERSION,
-    @SerialName("request_id") val requestId: String,
-    val result: kotlinx.serialization.json.JsonObject,
-)
-
-@Serializable
-data class SmsRequestMessage(
-    @SerialName("request_id") val requestId: String,
-    val request: kotlinx.serialization.json.JsonObject,
-)
-
 @Serializable
 data class MediaStateRequest(
     val type: String = "media_state_request",
@@ -825,7 +806,6 @@ sealed class HostMessage {
     data class Ring(val msg: RingMessage) : HostMessage()
     data class Media(val state: MediaState) : HostMessage()
     data class Uplink(val kind: String, val msg: UplinkHostMessage) : HostMessage()
-    data class SmsRequest(val msg: SmsRequestMessage) : HostMessage()
     data class PairPending(val msg: PairPendingMessage) : HostMessage()
     data class PairResult(val msg: PairResultMessage) : HostMessage()
     data class Unpaired(val msg: UnpairedMessage) : HostMessage()
@@ -879,7 +859,6 @@ fun parseHostMessage(text: String): HostMessage {
             "media_state" -> HostMessage.Media(protocolJson.decodeFromString<MediaStateMessage>(text).state)
             "uplink_answer", "uplink_ice", "uplink_input", "uplink_stopped" ->
                 HostMessage.Uplink(type, protocolJson.decodeFromString<UplinkHostMessage>(text))
-            "sms_request" -> HostMessage.SmsRequest(protocolJson.decodeFromString<SmsRequestMessage>(text))
             "pong" -> HostMessage.Pong(protocolJson.decodeFromString<PongMessage>(text))
             "session_event" -> HostMessage.SessionEvent(protocolJson.decodeFromString<SessionEventMessage>(text))
             "error" -> HostMessage.Error(protocolJson.decodeFromString<ErrorMessage>(text))

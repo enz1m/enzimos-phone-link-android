@@ -64,21 +64,6 @@
                 android:text="@string/settings_notification_access" />
 
             <com.google.android.material.materialswitch.MaterialSwitch
-                android:id="@+id/switchSmsSharing"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:minHeight="48dp"
-                android:text="@string/settings_sms_sharing" />
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="8dp"
-                android:text="@string/settings_sms_sharing_detail"
-                android:textAppearance="?attr/textAppearanceBodySmall"
-                android:textColor="?attr/colorOnSurfaceVariant" />
-
-            <com.google.android.material.materialswitch.MaterialSwitch
                 android:id="@+id/switchClipboardSharing"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"

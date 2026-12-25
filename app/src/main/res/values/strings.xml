@@ -295,8 +295,6 @@
     <string name="settings_max_bitrate_detail">A ceiling: streams use far less while little changes on screen.</string>
     <string name="settings_max_bitrate_value">%1$d Mbit/s</string>
     <string name="settings_section_phone">Phone and computers</string>
-    <string name="settings_sms_sharing">Text messages on computers</string>
-    <string name="settings_sms_sharing_detail">Read and send this phone\'s SMS from the Messages window on paired computers. Needs SMS permission; contacts permission shows names. Picture messages (MMS) are not included.</string>
     <string name="app_settings_controller">On-screen controller</string>
     <string name="app_settings_controller_hint">A game controller over the app: sticks, d-pad and buttons. The computer sees an Xbox-style gamepad. Controllers connected to this phone work too.</string>
     <string name="app_settings_controller_size">Controller size</string>

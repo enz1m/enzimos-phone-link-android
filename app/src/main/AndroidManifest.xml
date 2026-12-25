@@ -11,10 +11,6 @@
 
     <!-- Foreground service for active streaming (prevents process kill) -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <!-- Opt-in: text messages on computers (Settings). -->
-    <uses-permission android:name="android.permission.READ_SMS" />
-    <uses-permission android:name="android.permission.SEND_SMS" />
-    <uses-permission android:name="android.permission.READ_CONTACTS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
     <!-- Keeps file transfers running when the app leaves the screen. -->
@@ -36,7 +32,6 @@
 
     <!-- Keep camera hardware optional so pairing by address works on devices without it. -->
     <uses-feature android:name="android.hardware.camera" android:required="false" />
-    <uses-feature android:name="android.hardware.telephony" android:required="false" />
     <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
 
     <application

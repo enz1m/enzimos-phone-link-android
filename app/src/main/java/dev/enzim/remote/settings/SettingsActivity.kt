@@ -20,13 +20,6 @@ class SettingsActivity : AppCompatActivity() {
     private lateinit var binding: ActivitySettingsBinding
     private lateinit var preferences: Preferences
     private lateinit var deviceStore: DeviceStore
-    private val smsPermission = registerForActivityResult(
-        androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions()) {
-        val granted = dev.enzim.remote.phone.SmsBridge.hasPermission(this)
-        preferences.smsSharing = granted
-        binding.switchSmsSharing.isChecked = granted
-        dev.enzim.remote.phone.SmsBridge.get(this).settingChanged()
-    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -64,7 +57,6 @@ class SettingsActivity : AppCompatActivity() {
         binding.switchKeepScreenOn.isChecked = preferences.keepScreenOn
         binding.switchClipboardSharing.isChecked = preferences.clipboardSharing
         binding.switchMirrorNotifications.isChecked = preferences.mirrorNotifications
-        binding.switchSmsSharing.isChecked = preferences.smsSharing && dev.enzim.remote.phone.SmsBridge.hasPermission(this)
 
         // Resolution dropdown.
         val resLabels = Preferences.RESOLUTION_OPTIONS.map { it.first }
@@ -123,14 +115,6 @@ class SettingsActivity : AppCompatActivity() {
         }
         binding.btnNotificationAccess.setOnClickListener {
             startActivity(dev.enzim.remote.phone.NotificationMirror.accessSettings())
-        }
-        binding.switchSmsSharing.setOnCheckedChangeListener { _, isChecked ->
-            if (isChecked && !dev.enzim.remote.phone.SmsBridge.hasPermission(this)) {
-                smsPermission.launch(dev.enzim.remote.phone.SmsBridge.PERMISSIONS)
-                return@setOnCheckedChangeListener
-            }
-            preferences.smsSharing = isChecked
-            dev.enzim.remote.phone.SmsBridge.get(this).settingChanged()
         }
         binding.switchClipboardSharing.setOnCheckedChangeListener { _, isChecked ->
             preferences.clipboardSharing = isChecked
