@@ -1,0 +1,129 @@
+#!/usr/bin/env python3
+"""Build the signed F-Droid repository from the published GitHub releases.
+
+The newest releases are downloaded and checked against their SHA256SUMS. The
+APKs are used as they are: this only signs the repository index, with the
+repository's own key. Nothing is uploaded.
+
+Needs fdroidserver 2.4.6, gh, and Android Build Tools 36.1.0 on PATH.
+"""
+import argparse, datetime, hashlib, json, os, re, shutil, subprocess, sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+PROJECT = "enz1m/enzimos-phone-link-android"
+APP = "dev.enzim.remote"
+FIRST = [0, 2, 0]  # Earlier releases bundle a proprietary QR scanner.
+APK = re.compile(r"enzimos-remote-(\d+\.\d+\.\d+)-(arm64-v8a|x86_64)\.apk")
+
+
+def fail(message):
+    sys.exit(f"fdroid-repo: {message}")
+
+
+def run(*command, **options):
+    return subprocess.run(command, check=True, text=True, stdout=subprocess.PIPE, **options).stdout
+
+
+def sha256(path):
+    with open(path, "rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def add(source, repo, released, known):
+    """Check one release directory and copy its APKs into the repository."""
+    sums = dict(reversed(line.split()) for line in (source / "SHA256SUMS").read_text().splitlines())
+    if len(sums) != 2 or not all(APK.fullmatch(name) for name in sums):
+        fail(f"{source} does not hold one APK for each architecture")
+    for name, digest in sums.items():
+        if sha256(source / name) != digest:
+            fail(f"{name} does not match its checksum")
+        shutil.copyfile(source / name, repo / name)
+        known[digest] = {"added": int(released.timestamp() * 1000), "file": {"name": f"/{name}"}}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("output", type=Path, help="new directory; its repo/ is what gets uploaded")
+    parser.add_argument("--keystore", type=Path, required=True, help="PKCS#12 file with the repository key")
+    parser.add_argument("--password-file", type=Path, required=True)
+    parser.add_argument("--keep", type=int, default=5, help="how many versions to offer (default 5)")
+    parser.add_argument("--without", action="append", default=[], metavar="VERSION", help="withdraw a bad version")
+    parser.add_argument("--local", action="append", default=[], type=Path, metavar="DIR",
+                        help="tests: also add the APKs and SHA256SUMS in DIR")
+    parser.add_argument("--no-github", action="store_true", help="tests: use only --local")
+    parser.add_argument("--certificate", help="tests: accept APKs signed by this certificate instead")
+    parser.add_argument("--url", help="tests: address of the repository")
+    args = parser.parse_args()
+
+    root = args.output.absolute()
+    root.mkdir()
+    shutil.copytree(HERE.parent / "fdroid", root, dirs_exist_ok=True)
+    repo = root / "repo"
+    repo.mkdir()
+    (root / "downloads").mkdir()
+
+    known, versions = {}, []
+    if not args.no_github:
+        releases = json.loads(run("gh", "release", "list", "-R", PROJECT, "--exclude-drafts",
+                                  "--exclude-pre-releases", "--json", "tagName,publishedAt", "--limit", "50"))
+        number = lambda release: [int(part) for part in release["tagName"][1:].split(".")]
+        for release in sorted(releases, key=number, reverse=True):
+            version = release["tagName"][1:]
+            if number(release) < FIRST or version in args.without or len(versions) == args.keep:
+                continue
+            source = root / "downloads" / version
+            run("gh", "release", "download", release["tagName"], "-R", PROJECT, "-D", str(source))
+            add(source, repo, datetime.datetime.fromisoformat(release["publishedAt"]), known)
+            versions.append(version)
+    for source in args.local:
+        add(source, repo, datetime.datetime.now(), known)
+        versions.append(source.name)
+    if not versions:
+        fail("no versions to publish")
+    # fdroidserver takes the date each APK was added from the previous index.
+    (repo / "index-v2.json").write_text(json.dumps({"packages": {APP: {"versions": known}}}))
+    inputs = {path.name: sha256(path) for path in repo.glob("*.apk")}
+
+    config = root / "config.yml"
+    text = config.read_text() + f"keystore: {json.dumps(str(args.keystore.absolute()))}\n"
+    if args.url:
+        text = re.sub(r"(?m)^(repo_url:).*", rf"\1 {args.url}", text)
+    config.write_text(text)
+    config.chmod(0o600)
+    metadata = root / "metadata" / f"{APP}.yml"
+    text = metadata.read_text()
+    if args.certificate:
+        text = re.sub(r"(?m)^(AllowedAPKSigningKeys:).*", rf"\1 {args.certificate}", text)
+    # The index holds a version's changelog only when its build is listed.
+    builds = []
+    for version in versions:
+        package = run("aapt2", "dump", "badging", str(repo / f"enzimos-remote-{version}-arm64-v8a.apk"))
+        code = re.search(r"versionCode='(\d+)' versionName='([^']+)'", package)
+        builds.append({"versionName": code[2], "versionCode": int(code[1]), "commit": f"v{version}"})
+    builds.sort(key=lambda build: build["versionCode"])
+    metadata.write_text(f"{text}Builds: {json.dumps(builds)}\n")
+    environment = {**os.environ, "FDROID_KEYSTORE_PASSWORD": args.password_file.read_text().rstrip("\n")}
+    subprocess.run(["fdroid", "update", "--pretty"], cwd=root, env=environment, check=True)
+
+    index = json.loads((repo / "index-v2.json").read_text())
+    offered = {entry["file"]["name"].lstrip("/"): entry["file"]["sha256"]
+               for entry in index["packages"][APP]["versions"].values()}
+    if offered != inputs or any(sha256(repo / name) != digest for name, digest in inputs.items()):
+        fail("the index does not list exactly the released APKs")
+    entry = json.loads((repo / "entry.json").read_text())
+    if entry["index"]["sha256"] != sha256(repo / "index-v2.json"):
+        fail("the entry file does not match the index")
+    listing = run("keytool", "-list", "-v", "-keystore", str(args.keystore), "-alias", "enzim-fdroid",
+                  "-storepass:file", str(args.password_file))
+    fingerprint = re.search(r"SHA256: ([0-9A-F:]{95})", listing).group(1).replace(":", "")
+    signer = run("keytool", "-printcert", "-jarfile", str(repo / "entry.jar"))
+    if fingerprint not in signer.replace(":", ""):
+        fail("the entry file is not signed by the repository key")
+    address = args.url or index["repo"]["address"]
+    print(f"Versions: {', '.join(versions)}\nFingerprint: {fingerprint}\n"
+          f"Address: {address}?fingerprint={fingerprint}\nReady in {repo}")
+
+
+if __name__ == "__main__":
+    main()

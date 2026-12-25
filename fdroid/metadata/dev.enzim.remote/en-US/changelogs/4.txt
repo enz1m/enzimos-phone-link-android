@@ -1,0 +1,6 @@
+* Apps and the whole desktop open on installed enzimOS computers
+* Keeps your apps and typing when the connection drops
+* Files of any size send without stopping the app
+* Says when the computer is locked or has removed this phone
+* Open source code scanner
+* No longer asks for access to text messages

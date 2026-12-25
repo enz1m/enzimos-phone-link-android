@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# Align, sign and verify the release APKs.
+# usage: scripts/sign-release KEY_DIR UNSIGNED_DIR OUTPUT_DIR
+#   KEY_DIR        holds release.p12 and password, both mode 0600
+#   UNSIGNED_DIR   holds app-ABI-release-unsigned.apk for each ABI
+#   OUTPUT_DIR     must not exist yet
+# The version comes from the APKs. Needs Android Build Tools 36.1.0 on PATH.
+set -euo pipefail
+[[ $# == 3 ]] || { sed -n '2,7s/^# //p' "$0"; exit 2; }
+key_dir=$1 input=$2 output=$3
+expected=${EXPECTED_CERTIFICATE:-c89a1582c259a51afdf33c86c8630a281cd4857c228b2e6decac100d6ecfa3b0}
+alias=${KEY_ALIAS:-enzimos-remote}
+fail() { echo "sign: $*" >&2; exit 1; }
+for tool in zipalign apksigner aapt; do command -v "$tool" >/dev/null || fail "$tool is not on PATH"; done
+[[ ! -e $output ]] || fail "$output already exists"
+for file in release.p12 password; do
+  [[ $(stat -c %a "$key_dir/$file") == 600 ]] || fail "$file must exist with mode 0600"
+done
+
+work=$(mktemp -d)
+version='' code=''
+for abi in arm64-v8a x86_64; do
+  unsigned=$input/app-$abi-release-unsigned.apk
+  info=$(aapt dump badging "$unsigned")
+  found=$(sed -n "s/^package: name='dev\.enzim\.remote' versionCode='\([0-9]*\)' versionName='\([0-9.]*\)'.*/\1 \2/p" <<<"$info")
+  [[ -n $found ]] || fail "$unsigned is not a dev.enzim.remote release"
+  [[ -z $version || $found == "$code $version" ]] || fail "the APKs have different versions"
+  read -r code version <<<"$found"
+  grep -Fxq "native-code: '$abi'" <<<"$info" || fail "$unsigned holds other native code than $abi"
+  ! grep -q '^application-debuggable' <<<"$info" || fail "$unsigned is debuggable"
+
+  apk=$work/enzimos-remote-$version-$abi.apk
+  zipalign -P 16 -f 4 "$unsigned" "$work/$abi.aligned"
+  apksigner sign --ks "$key_dir/release.p12" --ks-key-alias "$alias" --ks-pass "file:$key_dir/password" \
+    --v2-signing-enabled true --v3-signing-enabled true --v4-signing-enabled false --out "$apk" "$work/$abi.aligned"
+  zipalign -c -P 16 4 "$apk"
+  certs=$(apksigner verify --verbose --print-certs "$apk")
+  grep -Fxq "Signer #1 certificate SHA-256 digest: $expected" <<<"$certs" || fail "signed with the wrong key"
+  for scheme in 2 3; do
+    grep -q "^Verified using v$scheme scheme .*: true$" <<<"$certs" || fail "no v$scheme signature"
+  done
+done
+(cd "$work" && sha256sum -- *.apk > SHA256SUMS)
+mkdir -- "$output"
+cp -- "$work"/*.apk "$work/SHA256SUMS" "$output/"
+(cd "$output" && sha256sum --quiet -c SHA256SUMS)
+echo "enzimOS Remote $version ($code), signed and verified in $output"
+cat "$output/SHA256SUMS"

@@ -1,0 +1,11 @@
+Connect your phone to a computer that runs enzimOS.
+
+* Open the computer's apps in a window that fits your phone
+* View and control the whole desktop
+* Send files and share the clipboard in both directions
+* See your phone's notifications on the computer
+* Use the phone as a touchpad, keyboard, webcam or presenter
+
+Pair by scanning a code in Settings, Phone Link on the computer. The phone and the computer talk to each other directly over your own network. There is no account and no server in between.
+
+You need an enzimOS computer. The app does not work with other systems.

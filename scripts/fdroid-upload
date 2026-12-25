@@ -1,0 +1,93 @@
+#!/usr/bin/env python3
+"""Upload a repository made by scripts/fdroid-repo.
+
+Without --go it only lists what would change. APKs go first and never replace
+different bytes under the same name. entry.jar goes last: until then F-Droid
+clients keep using the previous index. A file that neither the new nor the
+previous index names is deleted.
+
+Needs the delivery tools of enzimos-arch-release, and the storage credentials
+of its deploy/delivery.json in the environment.
+"""
+import argparse, hashlib, json, sys
+from pathlib import Path
+
+PREFIX = "fdroid/repo/"
+LANDING = Path(__file__).resolve().parents[1] / "fdroid" / "landing.html"
+SIGNED = ("index-v2.json", "index-v1.jar", "entry.json", "entry.jar")
+
+
+def files_of(index):
+    """Every file the index names, relative to the repository."""
+    if isinstance(index, dict):
+        if str(index.get("name", "")).startswith("/") and "sha256" in index:
+            yield index["name"][1:]
+        for value in index.values():
+            yield from files_of(value)
+    elif isinstance(index, list):
+        for value in index:
+            yield from files_of(value)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("repo", type=Path)
+    parser.add_argument("--delivery", type=Path, required=True, help="checkout of enzimos-arch-release")
+    parser.add_argument("--directory", type=Path, help="tests: upload into this directory instead")
+    parser.add_argument("--go", action="store_true")
+    args = parser.parse_args()
+
+    sys.path.insert(0, str(args.delivery / "tools"))
+    import delivery
+    delivery.TYPES.update({".apk": "application/vnd.android.package-archive", ".jar": "application/java-archive",
+                           "": "text/html; charset=utf-8"})
+    config = json.loads((args.delivery / "deploy" / "delivery.json").read_text())
+    if args.directory:
+        backend, public = delivery.FilesystemBackend("directory", args.directory), None
+    else:
+        if "/" + PREFIX.split("/")[0] + "/" not in config["edge"]["routes"]["prefixes"]:
+            sys.exit("fdroid-upload: delivery.json does not route /fdroid/ to the bucket yet")
+        backend, public = delivery.backend_from_config(config["backends"][0]), config["edge"]["public_url"]
+
+    index = json.loads((args.repo / "index-v2.json").read_bytes())
+    entry = json.loads((args.repo / "entry.json").read_bytes())
+    if hashlib.sha256((args.repo / "index-v2.json").read_bytes()).hexdigest() != entry["index"]["sha256"]:
+        sys.exit("fdroid-upload: the index does not match its entry file")
+    served = {key: size for key, size, _ in backend.list(PREFIX)}
+    published = json.loads(backend.get(PREFIX + "entry.json") or b"{}")
+    if published.get("timestamp", 0) > entry["timestamp"]:
+        sys.exit("fdroid-upload: a newer index is already published; build the repository again")
+    previous = json.loads(backend.get(PREFIX + "index-v2.json") or b"{}")
+
+    # Uploads end with the signed files, so an interrupted run changes nothing for clients.
+    named = sorted(set(files_of(index)), key=lambda name: (not name.endswith(".apk"), name))
+    done, changed = {}, []
+    for name in [*named, *SIGNED]:
+        key, path = PREFIX + name, args.repo / name
+        digest = delivery.file_sha256(path)
+        done[key] = {"sha256": digest, "size": path.stat().st_size}
+        immutable, current = name.endswith(".apk"), backend.head(key)
+        if current and current["sha256"] == digest:
+            continue
+        if current and immutable:
+            sys.exit(f"fdroid-upload: {name} is already published with other bytes")
+        changed.append(name)
+        if args.go and not backend.put(key, path, digest, delivery.IMMUTABLE if immutable else delivery.REVALIDATE,
+                                       overwrite=not immutable):
+            sys.exit(f"fdroid-upload: {name} appeared during the upload")
+    if args.go and public:
+        page = LANDING.read_bytes()
+        done[PREFIX.rstrip("/")] = {"sha256": hashlib.sha256(page).hexdigest(), "size": len(page)}
+        backend.put(PREFIX.rstrip("/"), page, hashlib.sha256(page).hexdigest(), delivery.REVALIDATE)
+    keep = {PREFIX + name for name in [*named, *SIGNED, *files_of(previous)]}
+    stale = sorted(set(served) - keep)
+    if args.go:
+        if public:
+            delivery.verify_public(public, done, "F-Droid repository", settle=60)
+        backend.delete(stale)
+    print(json.dumps({"uploaded" if args.go else "would upload": changed,
+                      "deleted" if args.go else "would delete": stale}, indent=1))
+
+
+if __name__ == "__main__":
+    main()

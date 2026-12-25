@@ -1,0 +1,10 @@
+Categories:
+  - Connectivity
+License: MIT OR Apache-2.0
+AuthorName: enzim
+AuthorWebSite: https://enzim.dev
+WebSite: https://enzim.dev/apps/phone-link
+SourceCode: https://github.com/enz1m/enzimos-phone-link-android
+IssueTracker: https://github.com/enz1m/enzimos-phone-link-android/issues
+Changelog: https://github.com/enz1m/enzimos-phone-link-android/releases
+AllowedAPKSigningKeys: c89a1582c259a51afdf33c86c8630a281cd4857c228b2e6decac100d6ecfa3b0

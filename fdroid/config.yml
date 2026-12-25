@@ -1,0 +1,8 @@
+repo_url: https://packages.enzim.dev/fdroid/repo
+repo_name: enzimOS
+repo_icon: icon.png
+repo_description: Android apps for enzimOS computers, signed by their developer.
+archive_older: 0
+repo_keyalias: enzim-fdroid
+keystorepass: {env: FDROID_KEYSTORE_PASSWORD}
+keypass: {env: FDROID_KEYSTORE_PASSWORD}

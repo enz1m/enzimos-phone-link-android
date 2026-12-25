@@ -21,46 +21,23 @@ installed, run
 
 ## Sign and verify
 
-Use Bash with Android Build Tools 36.1.0 on PATH. Set `KEY_DIR` to the private
-Remote signing directory containing `release.p12` and `password` (both mode
-0600). Keep both outside the checkout and build host. Transfer only the
-unsigned APKs to the signing host if building elsewhere. Set `INPUT` to their
-directory and update the version and code below. Align before signing because
-changing the archive afterwards invalidates its signatures.
+Use Android Build Tools 36.1.0 on PATH. The private signing directory holds
+`release.p12` and `password`, both mode 0600. Keep it outside the checkout and
+the build host. If building elsewhere, transfer only the unsigned APKs.
 
-```bash
-set -euo pipefail
-version=0.1.1
-code=2
-expected=c89a1582c259a51afdf33c86c8630a281cd4857c228b2e6decac100d6ecfa3b0
-INPUT=${INPUT:-app/build/outputs/apk/release}
-output=$(mktemp -d)
-for abi in arm64-v8a x86_64; do
-  apk="$output/enzimos-remote-$version-$abi.apk"
-  zipalign -P 16 -f 4 "$INPUT/app-$abi-release-unsigned.apk" "$output/aligned"
-  apksigner sign --ks "$KEY_DIR/release.p12" --ks-key-alias enzimos-remote \
-    --ks-pass "file:$KEY_DIR/password" --v2-signing-enabled true \
-    --v3-signing-enabled true --v4-signing-enabled false --out "$apk" "$output/aligned"
-  zipalign -c -P 16 4 "$apk"
-  certs=$(apksigner verify --verbose --print-certs "$apk")
-  grep -Fx "Signer #1 certificate SHA-256 digest: $expected" <<<"$certs"
-  for scheme in 2 3; do
-    grep "^Verified using v$scheme scheme .*: true$" <<<"$certs"
-  done
-  info=$(aapt dump badging "$apk")
-  grep -F "package: name='dev.enzim.remote' versionCode='$code' versionName='$version'" <<<"$info"
-  grep -Fx "native-code: '$abi'" <<<"$info"
-done
-(cd "$output" && sha256sum *.apk > SHA256SUMS && sha256sum -c SHA256SUMS)
-echo "$output"
+```sh
+scripts/sign-release KEY_DIR app/build/outputs/apk/release OUTPUT
 ```
 
-## Publish
+This aligns and signs both APKs and refuses a wrong key, application ID,
+architecture or debuggable build. `OUTPUT` holds the APKs and `SHA256SUMS`.
+
+## Publish on GitHub
 
 Set `commit` to the recorded build commit and `notes` to the release notes file.
-Use the configured Git signing key.
-Include compatibility changes and the certificate fingerprint in the release
-notes. Attach only the two signed APKs and their checksums.
+Use the configured Git signing key. Include compatibility changes and the
+certificate fingerprint in the release notes. Attach only the two signed APKs
+and their checksums.
 
 ```bash
 tag="v$version"
@@ -68,9 +45,54 @@ git tag -s "$tag" "$commit" -m "enzimOS Remote $version"
 git verify-tag "$tag"
 git push origin "refs/tags/$tag"
 gh release create "$tag" --verify-tag --title "enzimOS Remote $version" \
-  --notes-file "$notes" "$output"/*.apk "$output/SHA256SUMS"
-download=$(mktemp -d)
-gh release download "$tag" --dir "$download"
-(cd "$download" && sha256sum -c SHA256SUMS)
-cmp "$output/SHA256SUMS" "$download/SHA256SUMS"
+  --notes-file "$notes" "$OUTPUT"/*.apk "$OUTPUT/SHA256SUMS"
 ```
+
+## Publish on F-Droid
+
+The repository at `https://packages.enzim.dev/fdroid/repo` offers the five
+newest GitHub releases, unchanged. Only its index is signed here, with a
+separate repository key. Losing that key means everyone has to add the
+repository again, but installed apps keep working.
+
+Create the key once:
+
+```sh
+keytool -genkeypair -storetype PKCS12 -keystore REPO_KEY.p12 -alias enzim-fdroid \
+  -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=enzimOS F-Droid repository" \
+  -storepass:file PASSWORD_FILE
+```
+
+Add `fdroid/metadata/dev.enzim.remote/en-US/changelogs/VERSION_CODE.txt`
+(at most 500 characters) before building. Install fdroidserver 2.4.6 in a
+Python virtual environment, put it and Build Tools 36.1.0 on PATH, then run
+
+```sh
+scripts/fdroid-repo NEW_DIR --keystore REPO_KEY.p12 --password-file PASSWORD_FILE
+scripts/fdroid-upload NEW_DIR/repo --delivery ENZIMOS_ARCH_RELEASE        # lists the changes
+scripts/fdroid-upload NEW_DIR/repo --delivery ENZIMOS_ARCH_RELEASE --go
+```
+
+The first command prints the fingerprint and the link for the website. The
+upload needs the storage credentials that `deploy/delivery.json` of
+enzimos-arch-release names. APKs are cached for a year and never replaced; all
+other files are revalidated on every request.
+
+After the upload, update the download page: in a checkout of the website, run
+`tools/release/phone-link.py NEW_DIR/repo` and commit the two files it writes.
+
+### Withdraw a version
+
+F-Droid clients refuse an index older than the one they have, so build a new
+one without the bad version and upload it:
+
+```sh
+scripts/fdroid-repo NEW_DIR --without VERSION --keystore REPO_KEY.p12 --password-file PASSWORD_FILE
+```
+
+The upload keeps files the new index no longer names until the next upload, so
+clients still reading the old index finish their downloads. To take the
+withdrawn APK offline at once, delete it from the bucket by hand.
+
+Android does not install an older version over a newer one. Phones that already
+have the bad version need a fixed release with a higher `versionCode`.
