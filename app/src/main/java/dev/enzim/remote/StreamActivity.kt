@@ -1658,13 +1658,15 @@ class StreamActivity : AppCompatActivity() {
         runOnUiThread {
             appTouch?.cancel(); appMouse?.cancel()
             binding.overlayConnecting.visibility = View.VISIBLE
-            binding.tvOverlayStatus.text = status
-            binding.btnRetry.visibility = if (showRetry) View.VISIBLE else View.GONE
+            val removed = dev.enzim.remote.connection.ConnectionManager.get(this).state(hostId)?.status ==
+                dev.enzim.remote.connection.ConnectionManager.Status.NEEDS_PAIRING
+            binding.tvOverlayStatus.text = if (removed) getString(R.string.stream_phone_removed) else status
+            binding.btnRetry.isVisible = showRetry && !removed
             binding.btnDisconnect.isVisible = !leaving
             binding.btnDisconnect.setText(R.string.remote_home)
             binding.streamDock.dockKeyboard.isEnabled = !controlReturned && !leaving
             binding.btnKeyboard.isEnabled = !controlReturned && !leaving
-            binding.progressConnecting.isVisible = !controlReturned && !showRetry
+            binding.progressConnecting.isVisible = !controlReturned && !showRetry && !removed
         }
     }
 

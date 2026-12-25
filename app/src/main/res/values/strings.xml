@@ -114,6 +114,7 @@
     <string name="home_locked_title">%1$s is locked</string>
     <string name="home_locked_body">Unlock it to use it from this phone. It will connect automatically.</string>
     <string name="stream_computer_locked">The computer is locked. Unlock it to continue.</string>
+    <string name="stream_phone_removed">This phone is no longer paired with the computer</string>
     <string name="stream_reconnecting">Reconnecting…</string>
     <string name="home_needs_pairing_title">Pair %1$s again</string>
     <string name="home_needs_pairing_body">This computer no longer recognizes this phone. It may have been unpaired on the computer.</string>
