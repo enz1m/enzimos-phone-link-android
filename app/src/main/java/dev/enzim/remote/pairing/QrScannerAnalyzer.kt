@@ -1,95 +1,57 @@
 package dev.enzim.remote.pairing
 
-import android.util.Log
-import androidx.annotation.OptIn
-import androidx.camera.core.ExperimentalGetImage
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
-import com.google.mlkit.vision.barcode.BarcodeScanner
-import com.google.mlkit.vision.barcode.BarcodeScannerOptions
-import com.google.mlkit.vision.barcode.BarcodeScanning
-import com.google.mlkit.vision.barcode.common.Barcode
-import com.google.mlkit.vision.common.InputImage
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.BinaryBitmap
+import com.google.zxing.DecodeHintType
+import com.google.zxing.LuminanceSource
+import com.google.zxing.PlanarYUVLuminanceSource
+import com.google.zxing.ReaderException
+import com.google.zxing.common.HybridBinarizer
+import com.google.zxing.qrcode.QRCodeReader
+import java.nio.ByteBuffer
 
-/** Processes one frame at a time and delivers detections on the main thread. */
+/** Decodes QR codes on the analysis thread, one frame at a time. */
 class QrScannerAnalyzer(
     /** Whether frames should currently be decoded. */
     private val isActive: () -> Boolean = { true },
-    /** Called on the main thread with each decoded QR payload. */
+    /** Called on the analysis thread with each decoded QR payload. */
     private val onDetected: (String) -> Unit,
 ) : ImageAnalysis.Analyzer {
-
-    companion object {
-        private const val TAG = "QrScannerAnalyzer"
-    }
-
-    private val scanner: BarcodeScanner = BarcodeScanning.getClient(
-        BarcodeScannerOptions.Builder()
-            .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
-            .build()
-    )
-
-    /** Prevents overlapping ML Kit calls. */
-    @Volatile
-    private var isProcessing = false
-
-    /** Whether the analyzer has been closed. */
     @Volatile
     private var isClosed = false
 
-    @OptIn(ExperimentalGetImage::class)
-    override fun analyze(imageProxy: ImageProxy) {
-        if (isClosed) {
-            imageProxy.close()
-            return
-        }
-
-        // Skip if already processing a frame or scanning is paused.
-        if (isProcessing || !isActive()) {
-            imageProxy.close()
-            return
-        }
-
-        val mediaImage = imageProxy.image
-        if (mediaImage == null) {
-            imageProxy.close()
-            return
-        }
-
-        isProcessing = true
-        val inputImage = InputImage.fromMediaImage(
-            mediaImage,
-            imageProxy.imageInfo.rotationDegrees,
-        )
-
-        scanner.process(inputImage)
-            .addOnSuccessListener { barcodes ->
-                for (barcode in barcodes) {
-                    val rawValue = barcode.rawValue
-                    if (rawValue != null && rawValue.isNotEmpty()) {
-                        Log.d(TAG, "Barcode detected (${rawValue.length} chars)")
-                        onDetected(rawValue)
-                        // Only process the first valid barcode per frame.
-                        break
-                    }
-                }
-            }
-            .addOnFailureListener { e ->
-                Log.w(TAG, "Barcode scanning failed", e)
-            }
-            .addOnCompleteListener {
-                isProcessing = false
-                imageProxy.close()
-            }
+    override fun analyze(image: ImageProxy) = image.use {
+        if (isClosed || !isActive()) return@use
+        val luminance = image.planes[0]
+        decode(luminance.buffer, luminance.rowStride, image.width, image.height)?.let(onDetected)
     }
 
-    /**
-     * Release ML Kit resources.
-     *
-     * Call this when the camera lifecycle ends or the fragment is destroyed.
-     */
     fun close() {
         isClosed = true
-        scanner.close()
+    }
+
+    companion object {
+        private val HINTS = mapOf(
+            DecodeHintType.POSSIBLE_FORMATS to listOf(BarcodeFormat.QR_CODE),
+            DecodeHintType.TRY_HARDER to true,
+        )
+
+        /** The QR payload in a plane of 8-bit luminance, in any orientation. */
+        fun decode(luminance: ByteBuffer, rowStride: Int, width: Int, height: Int): String? {
+            // The last row of a camera plane can end before its stride does.
+            val data = ByteArray(rowStride * height)
+            luminance.rewind()
+            luminance.get(data, 0, minOf(data.size, luminance.remaining()))
+            val source = PlanarYUVLuminanceSource(data, rowStride, height, 0, 0, width, height, false)
+            return read(source) ?: read(source.invert())
+        }
+
+        private fun read(source: LuminanceSource): String? = try {
+            QRCodeReader().decode(BinaryBitmap(HybridBinarizer(source)), HINTS).text.ifEmpty { null }
+        } catch (_: ReaderException) {
+            null
+        }
     }
 }

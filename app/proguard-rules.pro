@@ -30,10 +30,6 @@
 -dontwarn okhttp3.**
 -dontwarn okio.**
 
-# Keep ML Kit barcode scanning
--keep class com.google.mlkit.** { *; }
--dontwarn com.google.mlkit.**
-
 # Keep CameraX
 -keep class androidx.camera.** { *; }
 -dontwarn androidx.camera.**
