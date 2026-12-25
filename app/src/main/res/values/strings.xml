@@ -73,7 +73,10 @@
     <string name="resume_app">Open %1$s</string>
     <string name="close_app">Close</string>
     <string name="close_named_app">Close %1$s?</string>
-    <string name="close_app_warning">The app will stop on your computer. Unsaved work may be lost.</string>
+    <string name="close_app_warning">The app closes on your computer. If something is not saved, it asks you first.</string>
+    <string name="app_still_open">%1$s is still open</string>
+    <string name="app_still_open_message">It may be asking about unsaved work. Open it to answer.</string>
+    <string name="end_without_saving">End without saving</string>
     <string name="desktop_control_returned">Control returned to the computer. Use Home to choose an app again.</string>
     <string name="desktop_session_unavailable">This desktop session is no longer available. Use Home to choose again.</string>
     <string name="remote_home">Home</string>

@@ -301,10 +301,10 @@ class SignalingClient(
         sendRaw(encodeClientMessage(msg))
     }
 
-    /** Stop a session. */
-    fun stopSession(sessionId: String) {
+    /** Close a session's app; [force] ends it without letting it ask about unsaved work. */
+    fun stopSession(sessionId: String, force: Boolean = false) {
         require(validateSessionId(sessionId)) { "Invalid session_id: $sessionId" }
-        val msg = SessionStopMessage(sessionId = sessionId)
+        val msg = SessionStopMessage(sessionId = sessionId, force = force)
         sendRaw(encodeClientMessage(msg))
     }
 

@@ -42,6 +42,12 @@ class ProtocolTest {
 
     // Client → Host: previously untested message serialization
 
+    @Test
+    fun `closing an app stays understandable to older computers`() {
+        assertFalse(encodeClientMessage(SessionStopMessage(sessionId = "notes")).contains("force"))
+        assertTrue(encodeClientMessage(SessionStopMessage(sessionId = "notes", force = true)).contains("\"force\":true"))
+    }
+
     // Host → Client: previously untested message deserialization
 
     // Cross-protocol JSON fixtures — verify Kotlin can parse JSON as Rust

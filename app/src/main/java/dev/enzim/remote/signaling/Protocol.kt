@@ -1,5 +1,7 @@
 package dev.enzim.remote.signaling
 
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -144,11 +146,14 @@ data class SessionResizeMessage(
     @SerialName("refresh_hz") val refreshHz: Int = DEFAULT_REFRESH_HZ,
 )
 
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class SessionStopMessage(
     val type: String = "session_stop",
     val v: Int = PROTOCOL_VERSION,
     @SerialName("session_id") val sessionId: String,
+    /** End the app even if it does not close itself. Older computers refuse a message that has it. */
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val force: Boolean = false,
 )
 
 @Serializable
@@ -676,7 +681,10 @@ data class SessionErrorMessage(
     val type: String = "session_error",
     @SerialName("session_id") val sessionId: String = "",
     @SerialName("reason") val error: String = "",
-)
+) {
+    /** The app was asked to close and stayed open, usually to ask about unsaved work. */
+    val appStillOpen: Boolean get() = error.startsWith("app still open:")
+}
 
 @Serializable
 data class HostSdpMessage(

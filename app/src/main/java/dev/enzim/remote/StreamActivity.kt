@@ -1440,6 +1440,11 @@ class StreamActivity : AppCompatActivity() {
             is HostMessage.SessionError -> {
                 val reason = msg.msg.error
                 Log.w(TAG, "Session error for ${msg.msg.sessionId}: $reason")
+                if (msg.msg.appStillOpen) {
+                    hideConnectingOverlay()
+                    runOnUiThread { showStillOpen() }
+                    return
+                }
                 when (SessionErrorRecovery.action(sessionId, msg.msg.sessionId, reason, sessionEstablished, borrowedDesktop)) {
                     SessionErrorRecovery.Action.IGNORE -> Unit
                     SessionErrorRecovery.Action.END_DESKTOP -> endDesktopControl(unavailable = true)
@@ -1686,6 +1691,14 @@ class StreamActivity : AppCompatActivity() {
             binding.btnKeyboard.isEnabled = !controlReturned && !leaving
             binding.progressConnecting.isVisible = !controlReturned && !showRetry && !removed
         }
+    }
+
+    private fun showStillOpen() {
+        val name = appName.ifEmpty { getString(R.string.app_generic_name) }
+        com.google.android.material.snackbar.Snackbar
+            .make(binding.root, getString(R.string.app_still_open, name), com.google.android.material.snackbar.Snackbar.LENGTH_LONG)
+            .setAction(R.string.end_without_saving) { signalingClient?.stopSession(sessionId, force = true) }
+            .show()
     }
 
     private fun hideConnectingOverlay() {

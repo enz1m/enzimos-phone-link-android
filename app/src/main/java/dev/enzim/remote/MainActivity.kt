@@ -68,7 +68,7 @@ class MainActivity : AppCompatActivity() {
     private var cameraForHost: String? = null
     private var current: HostState? = null
     private var hosts: List<HostState> = emptyList()
-    private var pendingClose: String? = null
+    private var pendingClose: HomeItem.Running? = null
     private var messagesJob: Job? = null
     private var messagesFor: String? = null
     private var sheet: BottomSheetDialog? = null
@@ -138,12 +138,8 @@ class MainActivity : AppCompatActivity() {
             icons = ::bindIcon,
             onApp = { launch(it) },
             onAppLongPress = ::showAppMenu,
-            onResume = { item ->
-                val desktop = item.session.sessionId.startsWith("desktop-")
-                openStream(item.session.sessionId, item.app?.id.orEmpty(), item.name, item.session.width, item.session.height,
-                    item.session.scale, resume = true, desktop = desktop)
-            },
-            onClose = { confirmClose(it.session.sessionId, it.name) },
+            onResume = ::resume,
+            onClose = ::confirmClose,
             onDesktop = { openDesktop() },
             bindResources = ::bindResources,
             onSendFiles = { selectedId?.let { filesForHost = it; pickFiles.launch(arrayOf("*/*")) } },
@@ -628,11 +624,12 @@ class MainActivity : AppCompatActivity() {
                 client.messages.collect { message ->
                     when (message) {
                         is HostMessage.SessionResumed ->
-                            if (pendingClose == message.msg.sessionId) client.stopSession(message.msg.sessionId)
-                        is HostMessage.SessionStopped -> if (pendingClose == message.msg.sessionId) pendingClose = null
-                        is HostMessage.SessionError -> if (pendingClose != null && !openingStream) {
+                            if (pendingClose?.session?.sessionId == message.msg.sessionId) client.stopSession(message.msg.sessionId)
+                        is HostMessage.SessionStopped -> if (pendingClose?.session?.sessionId == message.msg.sessionId) pendingClose = null
+                        is HostMessage.SessionError -> pendingClose?.takeUnless { openingStream }?.let { closing ->
                             pendingClose = null
-                            Snackbar.make(binding.root, message.msg.error, Snackbar.LENGTH_LONG).show()
+                            if (message.msg.appStillOpen) askStillOpen(closing)
+                            else Snackbar.make(binding.root, message.msg.error, Snackbar.LENGTH_LONG).show()
                         }
                         else -> Unit
                     }
@@ -641,14 +638,32 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun confirmClose(sessionId: String, name: String) {
+    private fun resume(item: HomeItem.Running) = openStream(
+        item.session.sessionId, item.app?.id.orEmpty(), item.name, item.session.width, item.session.height,
+        item.session.scale, resume = true, desktop = item.session.sessionId.startsWith("desktop-"),
+    )
+
+    private fun askStillOpen(item: HomeItem.Running) {
+        MaterialAlertDialogBuilder(this)
+            .setTitle(getString(R.string.app_still_open, item.name))
+            .setMessage(R.string.app_still_open_message)
+            .setNeutralButton(android.R.string.cancel, null)
+            .setNegativeButton(R.string.end_without_saving) { _, _ ->
+                connectedClient()?.stopSession(item.session.sessionId, force = true)
+            }
+            .setPositiveButton(R.string.app_open) { _, _ -> resume(item) }
+            .show()
+    }
+
+    private fun confirmClose(item: HomeItem.Running) {
+        val (sessionId, name) = item.session.sessionId to item.name
         MaterialAlertDialogBuilder(this)
             .setTitle(getString(R.string.close_named_app, name))
             .setMessage(R.string.close_app_warning)
             .setNegativeButton(android.R.string.cancel, null)
             .setPositiveButton(R.string.close_app) { _, _ ->
                 val client = connectedClient() ?: return@setPositiveButton
-                pendingClose = sessionId
+                pendingClose = item
                 // Ownership must be taken before stopping a session created earlier.
                 client.resumeSession(sessionId)
             }
