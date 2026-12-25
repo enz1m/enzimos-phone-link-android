@@ -314,8 +314,9 @@ class MainActivity : AppCompatActivity() {
         if (state.status != Status.ONLINE) return null
         if (info.sharedDesktop) return HomeItem.Desktop(getString(R.string.desktop_hint))
         val main = info.monitors.firstOrNull() ?: return null
-        val name = main.name.ifBlank { main.connector }
-        val detail = getString(R.string.desktop_view_detail, name, main.width, main.height)
+        val size = getString(R.string.desktop_view_size, main.width, main.height)
+        val name = main.name.takeUnless { it.isBlank() || it == main.connector }
+        val detail = if (name == null) size else "$name · $size"
         return HomeItem.Desktop(if (info.monitors.size > 1) getString(R.string.desktop_view_more, detail, info.monitors.size - 1) else detail)
     }
 
