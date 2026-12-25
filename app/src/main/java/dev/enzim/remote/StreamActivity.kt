@@ -1456,6 +1456,9 @@ class StreamActivity : AppCompatActivity() {
                         sessionEstablished = true
                         signalingClient?.resumeSession(sessionId)
                     }
+                    SessionErrorRecovery.Action.CLOSED -> runOnUiThread {
+                        endSession(getString(R.string.app_closed_on_computer, appName.ifEmpty { getString(R.string.app_generic_name) }))
+                    }
                     SessionErrorRecovery.Action.REPORT -> runOnUiThread {
                         showConnectingOverlay(friendlyError(reason), showRetry = true)
                         if (MediaRecovery.isTransportFailure(reason)) scheduleMediaRecovery()

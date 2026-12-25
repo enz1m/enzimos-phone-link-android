@@ -17,6 +17,11 @@ class SessionErrorRecoveryTest {
         assertEquals(SessionErrorRecovery.Action.RECREATE_PRIVATE, action("SESSION NOT FOUND", desktop = false))
     }
 
+    @Test fun anAppClosedOnTheComputerStaysClosed() {
+        assertEquals(SessionErrorRecovery.Action.CLOSED,
+            action("stopped sessions cannot be resumed; create a session with a new id", desktop = false))
+    }
+
     @Test fun conflictsResumeRatherThanCreate() {
         for (desktop in listOf(false, true)) {
             assertEquals(SessionErrorRecovery.Action.RESUME, action("Session already exists", desktop = desktop))

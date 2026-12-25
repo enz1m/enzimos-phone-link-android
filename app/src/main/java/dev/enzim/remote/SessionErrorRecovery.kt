@@ -1,7 +1,7 @@
 package dev.enzim.remote
 
 internal object SessionErrorRecovery {
-    enum class Action { IGNORE, RECREATE_PRIVATE, RESUME, END_DESKTOP, REPORT }
+    enum class Action { IGNORE, RECREATE_PRIVATE, RESUME, END_DESKTOP, CLOSED, REPORT }
 
     fun action(
         sessionId: String,
@@ -16,6 +16,7 @@ internal object SessionErrorRecovery {
         return when {
             established && missing && borrowedDesktop -> Action.END_DESKTOP
             established && missing -> Action.RECREATE_PRIVATE
+            reason.contains("cannot be resumed", ignoreCase = true) -> Action.CLOSED
             reason.contains("already exists", ignoreCase = true) -> Action.RESUME
             else -> Action.REPORT
         }
