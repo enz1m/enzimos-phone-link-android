@@ -473,6 +473,10 @@ data class MediaStateRequest(
     @SerialName("known_art") val knownArt: String? = null,
 )
 
+/** Ask the computer for control again after it was refused or ended there. */
+@Serializable
+data class RemoteInputStart(val type: String = "remote_input_start", val v: Int = PROTOCOL_VERSION)
+
 @Serializable
 data class MediaCommandRequest(
     val type: String = "media_command",

@@ -88,6 +88,8 @@
     <string name="desktop_view_detail">%1$s · %2$d × %3$d</string>
     <string name="desktop_view_more">%1$s · %2$d more screens</string>
     <string name="desktop_view_pick">Show which screen?</string>
+    <string name="desktop_view_ended">Sharing was ended on the computer. Use Home to start it again.</string>
+    <string name="desktop_view_answer">Allow this phone on your computer to continue</string>
     <string name="desktop_view_main">main</string>
     <string name="home_cpu_history">Processor · last 2 minutes</string>
     <string name="home_network">↓ %1$s  ↑ %2$s</string>
@@ -250,6 +252,7 @@
     <string name="settings_notification_access">Allow notification access</string>
     <string name="settings_notification_access_granted">Notification access allowed</string>
     <string name="remote_title">Remote</string>
+    <string name="remote_ask_again">Ask again</string>
     <string name="remote_tab_media">Media</string>
     <string name="remote_tab_touchpad">Touchpad</string>
     <string name="remote_tab_presenter">Presenter</string>

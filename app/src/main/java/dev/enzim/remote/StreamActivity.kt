@@ -64,6 +64,8 @@ class StreamActivity : AppCompatActivity() {
         private const val TOOLBAR_AUTO_HIDE_MS = 4000L
         /** ICE disconnect timeout: escalate to reconnect after this many ms. */
         private const val ICE_DISCONNECT_TIMEOUT_MS = 5_000L
+        /** Opening a computer's desktop takes longer than this only when somebody has to allow it there. */
+        private const val ANSWER_HINT_MS = 2_000L
 
         internal fun usesMobileGestures(intent: android.content.Intent): Boolean =
             !intent.getBooleanExtra("raw_touch", false)
@@ -393,7 +395,10 @@ class StreamActivity : AppCompatActivity() {
             if (binding.overlayConnecting.isVisible) return@OnTouchListener true
             // Desktop view: one finger touches the desktop; two fingers zoom,
             // pan, or (unzoomed) scroll it.
-            if (desktopView) transformGesture(view, event)
+            if (desktopView) {
+                rememberDesktopTap(view, event)
+                transformGesture(view, event)
+            }
             return@OnTouchListener displayTouch?.onTouch(event) ?: true
         }
         if (mobileTouch) {
@@ -1006,7 +1011,7 @@ class StreamActivity : AppCompatActivity() {
         if (controlReturned) return super.onKeyDown(keyCode, event)
         val msg = keyboardHandler?.onKeyEvent(keyCode, event)
         if (msg != null) {
-            dataChannelHandler?.send(msg, critical = true)
+            if (secondDisplay) forwardDisplayKey(msg) else dataChannelHandler?.send(msg, critical = true)
             return true
         }
         return super.onKeyDown(keyCode, event)
@@ -1017,7 +1022,7 @@ class StreamActivity : AppCompatActivity() {
         if (controlReturned) return super.onKeyUp(keyCode, event)
         val msg = keyboardHandler?.onKeyEvent(keyCode, event)
         if (msg != null) {
-            dataChannelHandler?.send(msg, critical = true)
+            if (secondDisplay) forwardDisplayKey(msg) else dataChannelHandler?.send(msg, critical = true)
             return true
         }
         return super.onKeyUp(keyCode, event)
@@ -1369,6 +1374,11 @@ class StreamActivity : AppCompatActivity() {
                     runOnUiThread { finish() }
                     return
                 }
+                // A stop this phone asked for has no reason.
+                if (desktopView && msg.msg.reason.isNotEmpty()) {
+                    runOnUiThread { endSession(getString(R.string.desktop_view_ended)) }
+                    return
+                }
                 pendingViewport?.let { closeLocalMedia(); sendViewport(it); return }
                 if (resumeAfterPause) {
                     resumeAfterPause = false
@@ -1449,6 +1459,8 @@ class StreamActivity : AppCompatActivity() {
             }
 
             is HostMessage.Error -> {
+                // Lost keys or touches; the picture is still there.
+                if (secondDisplay && msg.msg.error.startsWith("remote input")) return
                 Log.e(TAG, "Server error: ${msg.msg.error}")
                 runOnUiThread {
                     showConnectingOverlay(friendlyError(msg.msg.error), showRetry = true)
@@ -1500,7 +1512,7 @@ class StreamActivity : AppCompatActivity() {
     private fun forwardDisplayKey(json: String) {
         val message = runCatching { kotlinx.serialization.json.Json.parseToJsonElement(json) as kotlinx.serialization.json.JsonObject }.getOrNull() ?: return
         val type = (message["type"] as? kotlinx.serialization.json.JsonPrimitive)?.content
-        val keys = displayKeys ?: return
+        val keys = displayKeys?.takeIf { sessionEstablished } ?: return
         when (type) {
             "text" -> (message["text"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.let(keys::text)
             "key" -> {
@@ -1524,6 +1536,12 @@ class StreamActivity : AppCompatActivity() {
                 val bound = maxOf(short, long * 9 / 16)
                 client?.sendRaw(dev.enzim.remote.signaling.encodeClientMessage(
                     dev.enzim.remote.signaling.DesktopViewStartMessage(sessionId = sessionId, width = long, height = bound, output = desktopOutput)))
+                scope.launch {
+                    delay(ANSWER_HINT_MS)
+                    if (!sessionEstablished && !leaving && client === signalingClient && binding.progressConnecting.isVisible) {
+                        showConnectingOverlay(getString(R.string.desktop_view_answer))
+                    }
+                }
                 return
             }
             binding.videoContainer.doOnLayout {
@@ -1964,7 +1982,7 @@ class StreamActivity : AppCompatActivity() {
         val height = binding.videoContainer.height
         if (width <= 0 || height <= 0 || videoWidth <= 0 || videoHeight <= 0) return
         val fixedCanvas = !isInPictureInPictureMode && contentResize?.let { it.withinSurface(currentViewport(), width, height, imeVisible || it.cropping) } != null
-        val keyboardView = desktopKeyboardView.takeIf { wholeDesktop && imeVisible }
+        val keyboardView = desktopKeyboardView.takeIf { (wholeDesktop || desktopView) && imeVisible }
         val size = keyboardView?.size(width) ?: if (fixedCanvas) {
             dev.enzim.remote.video.VideoLayout.fitWorkArea(videoWidth, videoHeight,
                 contentResize?.height?.coerceIn(1, videoHeight) ?: videoHeight, width, height)
@@ -2020,7 +2038,7 @@ class StreamActivity : AppCompatActivity() {
     }
 
     private fun updateDesktopKeyboard(visible: Boolean) {
-        if (wholeDesktop && visible != imeVisible) {
+        if ((wholeDesktop || desktopView) && visible != imeVisible) {
             if (visible && binding.surfaceVideo.width > 0 && binding.surfaceVideo.height > 0) {
                 desktopKeyboardView = dev.enzim.remote.video.DesktopKeyboardView(
                     binding.surfaceVideo.width, binding.surfaceVideo.height,
@@ -2036,7 +2054,7 @@ class StreamActivity : AppCompatActivity() {
     }
 
     private fun rememberDesktopTap(view: View, event: MotionEvent) {
-        if (!wholeDesktop) return
+        if (!wholeDesktop && !desktopView) return
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> desktopTapCandidate = true
             MotionEvent.ACTION_POINTER_DOWN, MotionEvent.ACTION_CANCEL -> desktopTapCandidate = false

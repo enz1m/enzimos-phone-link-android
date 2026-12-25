@@ -22,6 +22,9 @@ class DesktopInput(private val client: () -> SignalingClient?) {
     private var scrollY = 0.0
     private var scheduled = false
 
+    /** Control was refused or ended on the computer; drop input until it is asked for again. */
+    var stopped = false
+
     fun move(dx: Double, dy: Double) {
         moveX += dx
         moveY += dy
@@ -78,6 +81,7 @@ class DesktopInput(private val client: () -> SignalingClient?) {
     private fun flush() {
         scheduled = false
         flushMotion()
+        if (stopped) pending.clear()
         if (pending.isEmpty()) return
         val batch = pending.take(MAX_BATCH)
         pending.subList(0, batch.size).clear()

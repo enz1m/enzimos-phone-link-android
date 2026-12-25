@@ -29,10 +29,12 @@ import dev.enzim.remote.signaling.HostMessage
 import dev.enzim.remote.signaling.MediaCommandRequest
 import dev.enzim.remote.signaling.MediaState
 import dev.enzim.remote.signaling.MediaStateRequest
+import dev.enzim.remote.signaling.RemoteInputStart
 import dev.enzim.remote.signaling.SignalingClient
 import dev.enzim.remote.signaling.encodeClientMessage
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.slider.Slider
+import com.google.android.material.snackbar.Snackbar
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -76,7 +78,12 @@ class RemoteControlActivity : AppCompatActivity() {
 
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                launch { client?.messages?.collect { if (it is HostMessage.Media) runOnUiThread { render(it.state) } } }
+                launch {
+                    client?.messages?.collect {
+                        if (it is HostMessage.Media) runOnUiThread { render(it.state) }
+                        if (it is HostMessage.Error) runOnUiThread { showInputProblem(it.msg.error) }
+                    }
+                }
                 launch {
                     while (true) {
                         if (binding.mediaPanel.isVisible) requestMedia()
@@ -205,6 +212,26 @@ class RemoteControlActivity : AppCompatActivity() {
             else "%d:%02d".format(seconds / 60, seconds % 60)
     }
 
+    private var inputProblem: Snackbar? = null
+
+    /** The computer did not take the input, for example because it still has to be allowed there. */
+    private fun showInputProblem(reason: String) {
+        if (reason.startsWith(INPUT_STOPPED)) {
+            if (input.stopped) return
+            input.stopped = true
+            inputProblem?.dismiss()
+            inputProblem = Snackbar.make(binding.root, reason.removePrefix(INPUT_STOPPED), Snackbar.LENGTH_INDEFINITE)
+                .setAction(R.string.remote_ask_again) {
+                    input.stopped = false
+                    client?.sendRaw(encodeClientMessage(RemoteInputStart()))
+                }
+                .also { it.show() }
+            return
+        }
+        if (!reason.startsWith(INPUT_PROBLEM) || inputProblem?.isShown == true) return
+        inputProblem = Snackbar.make(binding.root, reason.removePrefix(INPUT_PROBLEM), Snackbar.LENGTH_SHORT).also { it.show() }
+    }
+
     // ── Touchpad and keyboard ──
 
     private fun setUpTouchpad() {
@@ -306,6 +333,8 @@ class RemoteControlActivity : AppCompatActivity() {
     }
 
     companion object {
+        private const val INPUT_PROBLEM = "remote input: "
+        private const val INPUT_STOPPED = "remote input stopped: "
         const val EXTRA_HOST_ID = "host_id"
         /** Desktop pixels per radian of phone rotation. */
         private const val LASER_GAIN = 1400.0
