@@ -27,6 +27,7 @@ class HostTlsTest {
         // Same vector as crates/signaling/src/identity.rs.
         assertEquals("767855", HostTls.verificationCode("00ff", "client", "host"))
         assertEquals("767855", HostTls.verificationCode("00FF", "client", "host"))
+        assertEquals("ce7d71b2482ec37ce2ff619a669968b199901a11da13f29bc7dc38443177064b", HostTls.nonceCommitment("host"))
     }
 
     @Test

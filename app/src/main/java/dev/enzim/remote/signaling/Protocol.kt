@@ -549,10 +549,23 @@ data class PairRequestMessage(
     val v: Int = PROTOCOL_VERSION,
     @SerialName("device_id") val deviceId: String,
     @SerialName("device_name") val deviceName: String,
-    @SerialName("client_nonce") val clientNonce: String,
+    /** Sent only with [pairingToken]. */
+    @SerialName("client_nonce") val clientNonce: String? = null,
     /** One-time token from a scanned QR code; omitted for desktop approval. */
     @SerialName("pairing_token") val pairingToken: String? = null,
 )
+
+/** This phone's part of the code, sent once the computer has committed to its own. */
+@Serializable
+data class PairNonceMessage(
+    val type: String = "pair_nonce",
+    val v: Int = PROTOCOL_VERSION,
+    @SerialName("client_nonce") val clientNonce: String,
+)
+
+/** The person holding the phone saw the same code on the computer. */
+@Serializable
+data class PairConfirmMessage(val type: String = "pair_confirm", val v: Int = PROTOCOL_VERSION)
 
 @Serializable
 data class UnpairMessage(val type: String = "unpair", val v: Int = PROTOCOL_VERSION)
@@ -605,8 +618,15 @@ data class PairPendingMessage(
     val type: String = "pair_pending",
     @SerialName("host_id") val hostId: String = "",
     @SerialName("host_name") val hostName: String = "",
-    @SerialName("host_nonce") val hostNonce: String = "",
+    /** [HostTls.nonceCommitment] of the nonce in [PairCodeMessage]. */
+    @SerialName("nonce_commitment") val nonceCommitment: String = "",
     @SerialName("timeout_secs") val timeoutSecs: Int = 120,
+)
+
+@Serializable
+data class PairCodeMessage(
+    val type: String = "pair_code",
+    @SerialName("host_nonce") val hostNonce: String = "",
 )
 
 @Serializable
@@ -807,6 +827,7 @@ sealed class HostMessage {
     data class Media(val state: MediaState) : HostMessage()
     data class Uplink(val kind: String, val msg: UplinkHostMessage) : HostMessage()
     data class PairPending(val msg: PairPendingMessage) : HostMessage()
+    data class PairCode(val msg: PairCodeMessage) : HostMessage()
     data class PairResult(val msg: PairResultMessage) : HostMessage()
     data class Unpaired(val msg: UnpairedMessage) : HostMessage()
     data class Unknown(val type: String, val raw: String) : HostMessage()
@@ -863,6 +884,7 @@ fun parseHostMessage(text: String): HostMessage {
             "session_event" -> HostMessage.SessionEvent(protocolJson.decodeFromString<SessionEventMessage>(text))
             "error" -> HostMessage.Error(protocolJson.decodeFromString<ErrorMessage>(text))
             "pair_pending" -> HostMessage.PairPending(protocolJson.decodeFromString<PairPendingMessage>(text))
+            "pair_code" -> HostMessage.PairCode(protocolJson.decodeFromString<PairCodeMessage>(text))
             "pair_result" -> HostMessage.PairResult(protocolJson.decodeFromString<PairResultMessage>(text))
             "unpaired" -> HostMessage.Unpaired(protocolJson.decodeFromString<UnpairedMessage>(text))
             else -> HostMessage.Unknown(type, text)

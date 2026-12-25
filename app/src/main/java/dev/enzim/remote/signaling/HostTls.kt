@@ -120,6 +120,11 @@ object HostTls {
         return "%06d".format(value % 1_000_000)
     }
 
+    /** Commitment the host sends before it learns the phone's nonce. */
+    fun nonceCommitment(hostNonce: String): String =
+        MessageDigest.getInstance("SHA-256").digest("enzremote-pair-commit-v1\n$hostNonce".toByteArray())
+            .joinToString("") { "%02x".format(it) }
+
     fun randomNonce(): String {
         val bytes = ByteArray(16)
         SecureRandom().nextBytes(bytes)

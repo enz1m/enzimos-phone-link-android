@@ -45,9 +45,12 @@ class PairingFlow(
             .setTitle(R.string.pair_connecting_title)
             .setView(binding.root)
             .setNegativeButton(R.string.action_cancel) { _, _ -> cancel() }
+            .setPositiveButton(R.string.pair_codes_match, null)
             .setOnCancelListener { cancel() }
             .show()
         this.dialog = dialog
+        val codesMatch = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+        codesMatch.visibility = View.GONE
 
         val store = DeviceStore(activity)
         val session = PairingSession(store.getDeviceId(), store.deviceName())
@@ -56,7 +59,13 @@ class PairingFlow(
                 when (event) {
                     is PairingSession.Event.AwaitingApproval -> {
                         dialog.setTitle(activity.getString(R.string.pair_approve_title, event.hostName))
-                        binding.body.text = activity.getString(R.string.pair_approve_body)
+                        binding.body.text = activity.getString(R.string.pair_approve_body, event.hostName)
+                        codesMatch.visibility = View.VISIBLE
+                        codesMatch.setOnClickListener {
+                            codesMatch.visibility = View.GONE
+                            binding.body.text = activity.getString(R.string.pair_waiting_body, event.hostName)
+                            event.confirm()
+                        }
                         val spaced = event.code.chunked(3).joinToString(" ")
                         binding.code.text = spaced
                         binding.code.contentDescription = activity.getString(R.string.pair_code_description, event.code.toList().joinToString(" "))

@@ -184,7 +184,9 @@
     <!-- Pairing dialog -->
     <string name="pair_connecting_title">Connecting…</string>
     <string name="pair_approve_title">Approve on %1$s</string>
-    <string name="pair_approve_body">A notification appeared on the computer. Accept it if it shows this code:</string>
+    <string name="pair_approve_body">%1$s shows a code too. If both are the same, tap Codes match and approve the phone there.</string>
+    <string name="pair_codes_match">Codes match</string>
+    <string name="pair_waiting_body">Now approve this phone on %1$s.</string>
     <string name="pair_no_notification_hint">No notification? Open Settings → Phone Link on the computer.</string>
     <string name="pair_failed_title">Couldn\'t pair</string>
     <string name="pair_try_again">Try again</string>
