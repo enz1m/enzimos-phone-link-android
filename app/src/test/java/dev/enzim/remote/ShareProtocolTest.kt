@@ -65,6 +65,8 @@ class ShareProtocolTest {
         val messages = mutableListOf<Pair<String, String>>()
         for (id in listOf("one", "two")) {
             val client = mockk<SignalingClient>()
+            every { client.state } returns MutableStateFlow(SignalingClient.State.CONNECTED)
+            every { client.serverCapabilities } returns dev.enzim.remote.signaling.ServerCapabilities()
             val connection = mockk<ConnectionManager.HostConnection>()
             every { connection.client } returns client
             every { manager.connection(id) } returns connection

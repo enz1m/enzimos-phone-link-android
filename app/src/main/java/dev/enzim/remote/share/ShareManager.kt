@@ -97,15 +97,25 @@ class ShareManager private constructor(private val app: Application) {
     @Volatile private var lastRemoteText: String? = null
     @Volatile private var lastClipStamp = 0L
     private var clipboardObserved = false
+    private var focused = false
+    private val pendingClipboard = mutableSetOf<String>()
+
+    fun clipboardFocus(hasFocus: Boolean) {
+        focused = hasFocus
+        if (hasFocus) syncClipboardFromPhone()
+    }
 
     // ── Connection events (from ConnectionManager.HostConnection) ──
 
     fun onConnected(client: SignalingClient) {
         client.sendRaw(encodeClientMessage(ClipboardSyncRequest(enabled = preferences.clipboardSharing)))
+        if (focused) syncClipboardFromPhone()
     }
 
     /** Tell every connected computer whether to send its clipboard. */
     fun clipboardSharingChanged() {
+        pendingClipboard.clear()
+        clipboardObserved = false
         val json = encodeClientMessage(ClipboardSyncRequest(enabled = preferences.clipboardSharing))
         onlineHosts(null).forEach { connections.connection(it.hostId)?.client?.sendRaw(json) }
     }
@@ -131,6 +141,7 @@ class ShareManager private constructor(private val app: Application) {
         scope.launch(Dispatchers.Main) {
             runCatching {
                 clipboard.setPrimaryClip(ClipData.newPlainText("enzimOS Remote", text))
+                pendingClipboard.clear()
                 lastClipStamp = clipboard.primaryClipDescription?.timestamp ?: lastClipStamp
             }.onFailure { Log.w(TAG, "Could not set clipboard: ${it.message}") }
         }
@@ -144,22 +155,54 @@ class ShareManager private constructor(private val app: Application) {
      */
     fun syncClipboardFromPhone() {
         if (!preferences.clipboardSharing) return
-        val description = try { clipboard.primaryClipDescription } catch (_: Exception) { return }
-        val firstObservation = !clipboardObserved
+        val clip = runCatching { clipboard.primaryClip }.getOrNull()
+        val first = !clipboardObserved
         clipboardObserved = true
-        if (description == null) return
-        if (firstObservation) {
-            lastClipStamp = description.timestamp
+        if (clip == null) {
+            pendingClipboard.clear()
             return
         }
-        if (description.timestamp == lastClipStamp) return
-        lastClipStamp = description.timestamp
-        if (isSensitive(description)) return
-        val text = readClipboardText() ?: return
-        if (text == lastRemoteText) return
-        sendText(text)
+        val description = clip.description
+        if (description.timestamp < lastClipStamp) return
+        if (first || description.timestamp > lastClipStamp) {
+            lastClipStamp = description.timestamp
+            pendingClipboard.clear()
+            if (!first && !isSensitive(description)) {
+                pendingClipboard.addAll(connections.hosts.value.map { it.hostId })
+            }
+        }
+        if (pendingClipboard.isEmpty() || isSensitive(description)) return
+        val text = runCatching { clip.getItemAt(0).coerceToText(app)?.toString() }.getOrNull()
+        if (text.isNullOrEmpty() || text == lastRemoteText) return
+        val stamp = lastClipStamp
+        for (host in pendingClipboard.toList()) {
+            val client = connections.connection(host)?.client ?: continue
+            if (client.state.value != SignalingClient.State.CONNECTED) continue
+            if (!client.serverCapabilities.clipboardResult) {
+                if (sendText(text, host) > 0) pendingClipboard.remove(host)
+                continue
+            }
+            if (text.toByteArray().size > MAX_CLIPBOARD_TEXT || sending[host] == stamp) continue
+            sending[host] = stamp
+            scope.launch(Dispatchers.Main.immediate) {
+                try {
+                    repeat(2) {
+                        if (!focused || !preferences.clipboardSharing || lastClipStamp != stamp ||
+                            host !in pendingClipboard || clipboard.primaryClipDescription?.timestamp != stamp) return@launch
+                        if (confirmed(client, host, text) == true) {
+                            if (lastClipStamp == stamp) pendingClipboard.remove(host)
+                            return@launch
+                        }
+                        kotlinx.coroutines.delay(500)
+                    }
+                } finally {
+                    sending.remove(host, stamp)
+                }
+            }
+        }
     }
 
+    private val sending = mutableMapOf<String, Long>()
     private val confirmations = ConcurrentHashMap<Pair<String, String>, CompletableDeferred<Boolean>>()
 
     suspend fun shareExplicitly(hostId: String, text: String? = readClipboardText()): String {
@@ -171,16 +214,20 @@ class ShareManager private constructor(private val app: Application) {
         if (!client.serverCapabilities.clipboardResult) {
             return if (sendText(text, hostId) > 0) app.getString(R.string.share_text_sent, name) else failure
         }
+        return when (confirmed(client, hostId, text)) {
+            true -> app.getString(R.string.home_clipboard_sent, name)
+            false -> app.getString(R.string.share_declined, name)
+            null -> failure
+        }
+    }
+
+    private suspend fun confirmed(client: SignalingClient, hostId: String, text: String): Boolean? {
         val id = newId()
         val result = CompletableDeferred<Boolean>()
         confirmations[hostId to id] = result
         try {
-            if (!client.sendRaw(encodeClientMessage(ClipboardShare(requestId = id, text = text)))) return failure
-            return when (withTimeoutOrNull(5_000) { result.await() }) {
-                true -> app.getString(R.string.home_clipboard_sent, name)
-                false -> app.getString(R.string.share_declined, name)
-                null -> failure
-            }
+            if (!client.sendRaw(encodeClientMessage(ClipboardShare(requestId = id, text = text)))) return null
+            return withTimeoutOrNull(6_000) { result.await() }
         } finally {
             confirmations.remove(hostId to id)
         }

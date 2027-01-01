@@ -225,7 +225,7 @@
     <string name="share_no_computers">No computers paired</string>
     <string name="share_no_computers_detail">Pair a computer in enzimOS Remote first, then share again.</string>
     <string name="share_open_app">Open enzimOS Remote</string>
-    <string name="share_text_sent">Copied to the clipboard on %1$s</string>
+    <string name="share_text_sent">Sent to %1$s</string>
     <string name="share_failed">Could not reach %1$s</string>
     <plurals name="share_files_sending">
         <item quantity="one">Sending %1$d file to %2$s</item>

@@ -95,7 +95,7 @@ class MainActivity : AppCompatActivity() {
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         // Android only lets the focused app read the clipboard.
-        if (hasFocus) dev.enzim.remote.share.ShareManager.get(this).syncClipboardFromPhone()
+        dev.enzim.remote.share.ShareManager.get(this).clipboardFocus(hasFocus)
     }
 
     private val addLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
