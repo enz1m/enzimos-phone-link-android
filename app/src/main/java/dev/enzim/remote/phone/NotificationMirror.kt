@@ -16,6 +16,7 @@ import android.util.Log
 import androidx.core.graphics.drawable.toBitmap
 import dev.enzim.remote.connection.ConnectionManager
 import dev.enzim.remote.settings.Preferences
+import dev.enzim.remote.signaling.SignalingClient
 import dev.enzim.remote.signaling.NotificationActionInfo
 import dev.enzim.remote.signaling.PhoneNotificationMessage
 import dev.enzim.remote.signaling.PhoneNotificationRemovedMessage
@@ -40,6 +41,7 @@ class NotificationMirror : NotificationListenerService() {
     override fun onListenerConnected() {
         instance = this
         updateLink()
+        connections.hosts.value.forEach { connections.connection(it.hostId)?.client?.let(::replay) }
     }
 
     override fun onListenerDisconnected() {
@@ -56,7 +58,14 @@ class NotificationMirror : NotificationListenerService() {
         linked = wanted
     }
 
-    override fun onNotificationPosted(sbn: StatusBarNotification) {
+    fun replay(client: SignalingClient) {
+        if (!preferences.mirrorNotifications || !client.serverCapabilities.notificationReplay) return
+        runCatching { activeNotifications }.getOrNull()?.forEach { mirror(it, client) }
+    }
+
+    override fun onNotificationPosted(sbn: StatusBarNotification) = mirror(sbn, null)
+
+    private fun mirror(sbn: StatusBarNotification, recipient: SignalingClient?) {
         if (!preferences.mirrorNotifications || !mirrorable(sbn)) return
         val n = sbn.notification
         val extras = n.extras
@@ -72,9 +81,10 @@ class NotificationMirror : NotificationListenerService() {
             )
         }
         val signature = listOf(title, text, actions).hashCode()
-        if (sent[sbn.key] == signature) return
+        if (recipient == null && sent[sbn.key] == signature) return
         sent[sbn.key] = signature
         val message = PhoneNotificationMessage(
+            quiet = recipient != null,
             key = sbn.key.take(500),
             app = sbn.packageName,
             appName = appName(sbn.packageName),
@@ -83,7 +93,8 @@ class NotificationMirror : NotificationListenerService() {
             icon = icon(sbn.packageName),
             actions = actions,
         )
-        broadcast(encodeClientMessage(message))
+        val json = encodeClientMessage(message)
+        if (recipient == null) broadcast(json) else recipient.sendRaw(json)
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification) {

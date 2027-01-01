@@ -367,7 +367,10 @@ data class ClipboardText(val type: String = "clipboard", val v: Int = PROTOCOL_V
 data class NotificationActionInfo(val id: String, val title: String, val reply: Boolean = false)
 
 @Serializable
+@OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
 data class PhoneNotificationMessage(
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val quiet: Boolean = false,
     val type: String = "phone_notification",
     val v: Int = PROTOCOL_VERSION,
     val key: String,
@@ -583,6 +586,7 @@ data class PingMessage(
 
 @Serializable
 data class ServerCapabilities(
+    @SerialName("notification_replay") val notificationReplay: Boolean = false,
     val input: List<String> = emptyList(),
     @SerialName("video_codecs") val videoCodecs: List<String> = emptyList(),
     val resize: Boolean = false,

@@ -29,6 +29,7 @@ class PhoneFeatures private constructor(private val app: Application) {
     }
 
     fun onConnected(client: SignalingClient) {
+        NotificationMirror.instance?.replay(client)
         if (battery >= 0) client.sendRaw(statusJson())
     }
 

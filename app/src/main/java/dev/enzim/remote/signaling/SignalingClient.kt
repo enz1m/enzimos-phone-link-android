@@ -120,6 +120,9 @@ class SignalingClient(
     @Volatile
     var onDeviceTokenReceived: ((String) -> Unit)? = null
 
+    @Volatile var serverCapabilities = ServerCapabilities()
+        private set
+
     /** Invoked after authentication with the host identity and the address used. */
     @Volatile
     var onAuthenticated: ((hello: HelloAckMessage, address: String) -> Unit)? = null
@@ -524,6 +527,7 @@ class SignalingClient(
                 reconnecting.set(false)
                 _lastReject.value = null
                 hostLocked = false
+                serverCapabilities = msg.msg.capabilities
                 connectedAddress?.let { onAuthenticated?.invoke(msg.msg, it) }
                 _state.value = State.CONNECTED
                 startPingLoop()
