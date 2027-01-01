@@ -8,6 +8,8 @@ class RemoteApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         dev.enzim.remote.phone.FindPhone.restoreVolume(this)
+        cacheDir.listFiles { _, name -> name.startsWith("upload-") && name.endsWith(".part") }
+            ?.forEach { it.delete() }
         DynamicColors.applyToActivitiesIfAvailable(this)
         // Start connecting to paired computers before the first frame, so
         // the home screen opens already connected.

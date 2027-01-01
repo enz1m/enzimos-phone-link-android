@@ -79,9 +79,11 @@ class MainActivity : AppCompatActivity() {
         val hostId = filesForHost.also { filesForHost = null } ?: return@registerForActivityResult
         if (uris.isNullOrEmpty()) return@registerForActivityResult
         val name = manager.state(hostId)?.name.orEmpty()
-        val started = dev.enzim.remote.share.ShareManager.get(this).sendFiles(hostId, uris)
-        android.widget.Toast.makeText(this, resources.getQuantityString(R.plurals.share_files_sending, started, started, name),
-            android.widget.Toast.LENGTH_SHORT).show()
+        lifecycleScope.launch {
+            val started = dev.enzim.remote.share.ShareManager.get(this@MainActivity).sendFiles(hostId, uris)
+            android.widget.Toast.makeText(this@MainActivity, resources.getQuantityString(R.plurals.share_files_sending, started, started, name),
+                android.widget.Toast.LENGTH_SHORT).show()
+        }
     }
 
     private fun sendClipboard() {

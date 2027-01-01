@@ -85,6 +85,7 @@ class ShareManager private constructor(private val app: Application) {
     )
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val staging = Semaphore(1)
     private val uploads = ConcurrentHashMap<String, Semaphore>()
     private val replies = ConcurrentHashMap<String, Channel<FileMessage>>()
     private val _transfers = MutableStateFlow<List<Transfer>>(emptyList())
@@ -263,12 +264,12 @@ class ShareManager private constructor(private val app: Application) {
      * Send files to a computer. Files are opened right away: access granted by
      * a share sheet ends when the sharing screen closes. Returns how many started.
      */
-    fun sendFiles(hostId: String, uris: List<Uri>): Int {
-        val host = connections.state(hostId) ?: return 0
+    suspend fun sendFiles(hostId: String, uris: List<Uri>): Int = withContext(Dispatchers.IO) {
+        val host = connections.state(hostId) ?: return@withContext 0
         var started = 0
         for (uri in uris) {
             val (name, size) = describe(uri)
-            val mime = app.contentResolver.getType(uri)
+            val mime = runCatching { app.contentResolver.getType(uri) }.getOrNull()
             val input = runCatching { app.contentResolver.openInputStream(uri) }.getOrNull()
             val transfer = Transfer(newId(), hostId, host.name, name, size, Direction.SEND)
             track(transfer)
@@ -281,7 +282,8 @@ class ShareManager private constructor(private val app: Application) {
             scope.launch {
                 try {
                     uploads.computeIfAbsent(hostId) { Semaphore(8) }.withPermit {
-                        send(transfer, input, mime)
+                        if (transfer.size >= 0) send(transfer, input, mime)
+                        else staging.withPermit { sendStream(transfer, input, mime) }
                     }
                 } catch (error: Exception) {
                     fail(transfer.id, error.message ?: "Transfer failed")
@@ -293,7 +295,39 @@ class ShareManager private constructor(private val app: Application) {
                 }
             }
         }
-        return started
+        started
+    }
+
+    private suspend fun sendStream(transfer: Transfer, input: InputStream, mime: String?) {
+        val staged = try {
+            File.createTempFile("upload-", ".part", app.cacheDir)
+        } catch (_: java.io.IOException) {
+            throw IllegalStateException(app.getString(R.string.transfer_space))
+        }
+        try {
+            try {
+                staged.outputStream().use { out ->
+                    val buffer = ByteArray(64 * 1024)
+                    var size = 0L
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        size += count
+                        if (size > 16L * 1024 * 1024 * 1024 || staged.usableSpace < count + 32L * 1024 * 1024) {
+                            throw IllegalStateException(app.getString(R.string.transfer_space))
+                        }
+                        out.write(buffer, 0, count)
+                    }
+                }
+            } catch (_: java.io.IOException) {
+                throw IllegalStateException(app.getString(R.string.transfer_space))
+            }
+            val sized = transfer.copy(size = staged.length())
+            change(transfer.id) { sized }
+            staged.inputStream().use { send(sized, it, mime) }
+        } finally {
+            staged.delete()
+        }
     }
 
     private suspend fun send(transfer: Transfer, input: InputStream, mime: String?) {
@@ -479,8 +513,8 @@ class ShareManager private constructor(private val app: Application) {
                 }
             }
         }
-        if (size < 0) size = runCatching { app.contentResolver.openAssetFileDescriptor(uri, "r")?.use { it.length } }.getOrNull() ?: 0
-        return safeName(name) to size.coerceAtLeast(0)
+        if (size < 0) size = runCatching { app.contentResolver.openAssetFileDescriptor(uri, "r")?.use { it.length } }.getOrNull() ?: -1L
+        return safeName(name) to size
     }
 
     companion object {
