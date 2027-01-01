@@ -1,0 +1,6 @@
+* Send several files at once, including files from cloud storage
+* Text marked as sensitive stays on your phone when clipboard sharing is on
+* Find My Phone respects changes you make to the alarm volume
+* Remote checks less often when a computer is asleep
+
+Works with older computers. Update Phone Link on your computer to see missed notifications when you reconnect.
