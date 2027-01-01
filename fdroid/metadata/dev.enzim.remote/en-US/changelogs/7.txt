@@ -1,0 +1,1 @@
+Apps fill the phone screen more closely. When you open a running app, the startup message stays visible until the first frame arrives.
