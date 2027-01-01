@@ -319,4 +319,5 @@
     <string name="home_second_screen">Extend</string>
     <string name="share_declined">%1$s did not accept the clipboard text.</string>
     <string name="transfer_space">Not enough space to prepare this file.</string>
+    <string name="transfer_interrupted">Android stopped the transfer. Open the app and try again.</string>
 </resources>

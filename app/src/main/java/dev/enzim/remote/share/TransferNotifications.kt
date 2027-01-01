@@ -27,6 +27,7 @@ class TransferNotifications(private val context: Context) {
         )
     }
 
+    @Synchronized
     fun update(transfer: ShareManager.Transfer) {
         if (android.os.Build.VERSION.SDK_INT >= 33 &&
             context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {

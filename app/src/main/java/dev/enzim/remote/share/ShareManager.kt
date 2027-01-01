@@ -44,6 +44,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
@@ -278,9 +279,9 @@ class ShareManager private constructor(private val app: Application) {
                 continue
             }
             started++
-            TransferService.hold(app)
             scope.launch {
                 try {
+                    TransferService.hold(app)
                     uploads.computeIfAbsent(hostId) { Semaphore(8) }.withPermit {
                         if (transfer.size >= 0) send(transfer, input, mime)
                         else staging.withPermit { sendStream(transfer, input, mime) }
@@ -291,7 +292,6 @@ class ShareManager private constructor(private val app: Application) {
                 } finally {
                     runCatching { input.close() }
                     replies.remove(transfer.id)
-                    TransferService.release(app)
                 }
             }
         }
@@ -310,6 +310,7 @@ class ShareManager private constructor(private val app: Application) {
                     val buffer = ByteArray(64 * 1024)
                     var size = 0L
                     while (true) {
+                        kotlinx.coroutines.currentCoroutineContext().ensureActive()
                         val count = input.read(buffer)
                         if (count < 0) break
                         size += count
@@ -386,9 +387,10 @@ class ShareManager private constructor(private val app: Application) {
         val transfer = Transfer(offer.transferId, hostId, host?.name ?: "Computer", safeName(offer.name), offer.size, Direction.RECEIVE)
         track(transfer)
         scope.launch {
-            TransferService.hold(app)
-            val target = runCatching { createDownload(transfer.name, offer.mime) }.getOrNull()
+            var target: Download? = null
             try {
+                TransferService.hold(app)
+                target = runCatching { createDownload(transfer.name, offer.mime) }.getOrNull()
                 if (target == null) throw IllegalStateException("Could not create the file")
                 pull(transfer, offer, target)
                 finish(transfer.id, target.uri)
@@ -398,7 +400,6 @@ class ShareManager private constructor(private val app: Application) {
                 connections.connection(hostId)?.client?.sendRaw(encodeClientMessage(FileCancelRequest(transferId = transfer.id)))
             } finally {
                 replies.remove(transfer.id)
-                TransferService.release(app)
             }
         }
     }

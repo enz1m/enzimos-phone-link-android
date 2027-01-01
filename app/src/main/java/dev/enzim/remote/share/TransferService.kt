@@ -9,6 +9,11 @@ import android.os.Build
 import android.os.IBinder
 import android.util.Log
 import androidx.core.app.ServiceCompat
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.job
+import kotlinx.coroutines.withContext
 import dev.enzim.remote.R
 import dev.enzim.remote.connection.ConnectionManager
 
@@ -30,10 +35,17 @@ class TransferService : Service() {
             ServiceCompat.startForeground(this, NOTIFICATION_ID, notification, type)
         } catch (error: Exception) {
             Log.w(TAG, "Could not keep transfers in the foreground: ${error.message}")
+            stopSelf()
+            return START_NOT_STICKY
         }
-        starting = false
-        if (active == 0) stopSelf() else running = this
+        running = this
+        if (jobs.isEmpty()) stopSelf()
         return START_NOT_STICKY
+    }
+
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        abort(this)
+        stopSelf()
     }
 
     override fun onDestroy() {
@@ -46,29 +58,35 @@ class TransferService : Service() {
         private const val TAG = "TransferService"
         private const val NOTIFICATION_ID = 7401
         private val main = android.os.Handler(android.os.Looper.getMainLooper())
-        private var active = 0
-        private var starting = false
+        private val jobs = mutableSetOf<Job>()
         private var running: TransferService? = null
 
-        fun hold(context: Context) {
-            main.post {
-                if (active++ > 0) return@post
-                ConnectionManager.get(context).acquireLease()
-                if (starting) return@post
-                starting = runCatching { context.startForegroundService(Intent(context, TransferService::class.java)) }
-                    .onFailure { Log.w(TAG, "Transfer service not started: ${it.message}") }
-                    .isSuccess
+        private fun abort(context: Context) {
+            running = null
+            val reason = context.getString(R.string.transfer_interrupted)
+            jobs.toList().forEach { it.cancel(kotlinx.coroutines.CancellationException(reason)) }
+        }
+
+        suspend fun hold(context: Context) {
+            val job = currentCoroutineContext().job
+            withContext(Dispatchers.Main.immediate) {
+                val first = jobs.isEmpty()
+                jobs.add(job)
+                job.invokeOnCompletion { main.post { release(context, job) } }
+                if (first) {
+                    ConnectionManager.get(context).acquireLease()
+                    runCatching {
+                        context.startForegroundService(Intent(context, TransferService::class.java))
+                    }.onFailure { Log.w(TAG, "Continuing without foreground service: ${it.message}") }
+                }
             }
         }
 
-        /** Android kills the app if a service is stopped before it could go to the foreground. */
-        fun release(context: Context) {
-            main.post {
-                if (--active > 0) return@post
-                ConnectionManager.get(context).releaseLease()
-                running?.stopSelf()
-                running = null
-            }
+        private fun release(context: Context, job: Job) {
+            if (!jobs.remove(job) || jobs.isNotEmpty()) return
+            ConnectionManager.get(context).releaseLease()
+            running?.stopSelf()
+            running = null
         }
     }
 }
