@@ -84,7 +84,11 @@ class ConnectionManager private constructor(private val app: Application) {
             token = initial.token,
             retryPolicy = RetryPolicy(baseDelayMs = 500, maxDelayMs = 8_000, factor = 1.8, maxAttempts = 0),
             pin = initial.fingerprint,
-        ).also { it.offerH265 = codecPrefs.getBoolean(initial.hostId, false) }
+        ).also {
+            it.background = startedActivities == 0
+            if (it.background) it.pingIntervalMs = SignalingClient.BACKGROUND_PING_INTERVAL_MS
+            it.offerH265 = codecPrefs.getBoolean(initial.hostId, false)
+        }
         private var host = initial
         private val jobs = mutableListOf<Job>()
         private var pollJob: Job? = null
@@ -115,9 +119,14 @@ class ConnectionManager private constructor(private val app: Application) {
                         SignalingClient.State.DISCONNECTED ->
                             if (client.lastReject.value?.notPaired == true) Status.NEEDS_PAIRING else Status.OFFLINE
                     }
+                    if (state == SignalingClient.State.RECONNECTING && client.currentReconnectAttempt() >= 3) {
+                        val slowRetries = client.currentReconnectAttempt() - 4
+                        discoverInBackground(repeatSearch = slowRetries > 0 && slowRetries % 3 == 0)
+                    }
                     if (status == Status.NEEDS_PAIRING) store.markNeedsPairing(hostId, true)
                     updateState(hostId) { it.copy(status = status, address = client.connectedAddress.takeIf { status == Status.ONLINE }) }
                     if (status == Status.ONLINE) {
+                        searched = false
                         refresh()
                         dev.enzim.remote.share.ShareManager.get(app).onConnected(client)
                         dev.enzim.remote.phone.PhoneFeatures.get(app).onConnected(client)
@@ -263,6 +272,8 @@ class ConnectionManager private constructor(private val app: Application) {
     private var active = false
     private var backgroundJob: Job? = null
     private var backgroundSince = 0L
+    private var searched = false
+    private var searchEnd: Job? = null
     private var discoveryJob: Job? = null
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
 
@@ -402,6 +413,9 @@ class ConnectionManager private constructor(private val app: Application) {
         backgroundJob?.cancel()
         val wasAway = backgroundSince > 0 && System.currentTimeMillis() - backgroundSince > 5_000
         backgroundSince = 0
+        searchEnd?.cancel()
+        searched = false
+        connections.values.forEach { it.client.background = false }
         connections.values.forEach { it.client.pingIntervalMs = SignalingClient.PING_INTERVAL_MS }
         if (!active) {
             active = true
@@ -415,6 +429,7 @@ class ConnectionManager private constructor(private val app: Application) {
     private fun onBackground() {
         if (backgroundSince == 0L) backgroundSince = System.currentTimeMillis()
         stopDiscovery()
+        connections.values.forEach { it.client.background = true }
         connections.values.forEach { it.client.pingIntervalMs = SignalingClient.BACKGROUND_PING_INTERVAL_MS }
         if (leases > 0) return
         backgroundJob?.cancel()
@@ -426,6 +441,17 @@ class ConnectionManager private constructor(private val app: Application) {
                 unregisterNetworkCallback()
                 connections.values.forEach { it.stop() }
             }
+        }
+    }
+
+    private fun discoverInBackground(repeatSearch: Boolean = false) {
+        if (!active || startedActivities != 0 || leases == 0 || (searched && !repeatSearch)) return
+        searched = true
+        startDiscovery()
+        searchEnd?.cancel()
+        searchEnd = scope.launch {
+            delay(10_000)
+            if (startedActivities == 0) stopDiscovery()
         }
     }
 
@@ -482,8 +508,9 @@ class ConnectionManager private constructor(private val app: Application) {
         val callback = object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) {
                 scope.launch {
-                    // Let routes settle, then retry offline computers at once.
-                    delay(400)
+                    if (!active) return@launch
+                    searched = false
+                    discoverInBackground()
                     reconnectAll()
                 }
             }

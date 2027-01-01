@@ -29,6 +29,7 @@ class SignalingClient(
 ) {
     /** Keepalive period: short on screen (fast dead-link detection), long in
      *  the background (the host pings every 30 s; fewer radio wakeups). */
+    @Volatile var background = false
     @Volatile var pingIntervalMs: Long = PING_INTERVAL_MS
 
     /** The host said it streams H.265 (older hosts reject unknown codecs in hello). */
@@ -414,7 +415,8 @@ class SignalingClient(
         val gen = generation.incrementAndGet()
         val won = AtomicBoolean(false)
         val remaining = AtomicInteger(tlsCandidates.size)
-        val (client, trust) = tlsFor(currentPin)
+        val (base, trust) = tlsFor(currentPin)
+        val client = base.newBuilder().pingInterval(BACKGROUND_PING_INTERVAL_MS, java.util.concurrent.TimeUnit.MILLISECONDS).build()
         tlsCandidates.forEachIndexed { index, address ->
             scope.launch {
                 if (index > 0) delay(index * CANDIDATE_STAGGER_MS)
@@ -572,7 +574,7 @@ class SignalingClient(
         }
 
         val attempt = reconnectAttempts.getAndIncrement()  // 0-indexed for RetryPolicy
-        val delayMs = retryPolicy.delayMs(attempt)
+        val delayMs = if (background && attempt >= 4) 180_000L else retryPolicy.delayMs(attempt)
         if (delayMs < 0) {
             Log.w(TAG, "Max reconnect attempts (${retryPolicy.maxAttempts}) reached, giving up")
             shouldReconnect = false
