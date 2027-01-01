@@ -122,7 +122,7 @@ class NotificationMirror : NotificationListenerService() {
     }
 
     fun dismiss(key: String) {
-        sent.remove(key)
+        if (key !in sent) return
         runCatching { cancelNotification(key) }
     }
 
