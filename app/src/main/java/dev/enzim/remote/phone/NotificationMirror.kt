@@ -45,6 +45,7 @@ class NotificationMirror : NotificationListenerService() {
     }
 
     override fun onListenerDisconnected() {
+        withdraw()
         if (instance === this) instance = null
         if (linked) connections.stopBackgroundLink()
         linked = false
@@ -54,8 +55,16 @@ class NotificationMirror : NotificationListenerService() {
     fun updateLink() {
         val wanted = preferences.mirrorNotifications
         if (wanted && !linked) connections.startBackgroundLink()
-        if (!wanted && linked) connections.stopBackgroundLink()
+        if (!wanted) {
+            withdraw()
+            if (linked) connections.stopBackgroundLink()
+        }
         linked = wanted
+    }
+
+    private fun withdraw() {
+        sent.keys.forEach { broadcast(encodeClientMessage(PhoneNotificationRemovedMessage(key = it.take(500)))) }
+        sent.clear()
     }
 
     fun replay(client: SignalingClient) {
@@ -104,6 +113,7 @@ class NotificationMirror : NotificationListenerService() {
 
     /** Run an action chosen on a computer; reply text goes into its RemoteInput. */
     fun invoke(key: String, actionId: String, text: String?) {
+        if (!preferences.mirrorNotifications || key !in sent) return
         val sbn = runCatching { getActiveNotifications(arrayOf(key)) }.getOrNull()?.firstOrNull() ?: return
         val action = sbn.notification.actions?.getOrNull(actionId.toIntOrNull() ?: -1) ?: return
         try {
@@ -122,7 +132,7 @@ class NotificationMirror : NotificationListenerService() {
     }
 
     fun dismiss(key: String) {
-        if (key !in sent) return
+        if (!preferences.mirrorNotifications || key !in sent) return
         runCatching { cancelNotification(key) }
     }
 
