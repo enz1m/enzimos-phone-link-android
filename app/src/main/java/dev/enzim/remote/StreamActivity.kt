@@ -163,6 +163,7 @@ class StreamActivity : AppCompatActivity() {
      *  signaling state observer uses resumeSession() instead of requestSession()
      *  to preserve the running compositor and app. */
     @Volatile private var sessionEstablished = false
+    private val videoProgress = VideoProgress()
     private var appId = ""
     private lateinit var appSettingsStore: AppStreamSettingsStore
     /** Input, size and shape the user chose for this app on this computer. */
@@ -658,7 +659,7 @@ class StreamActivity : AppCompatActivity() {
 
         binding.drawerLayout.setDrawerLockMode(DrawerLayout.LOCK_MODE_LOCKED_CLOSED)
 
-        showConnectingOverlay("Connecting to $hostName…")
+        showConnectingOverlay(VideoProgress.STARTING)
 
         // Handle system back gesture: close drawer first, then disconnect.
         onBackPressedDispatcher.addCallback(
@@ -911,7 +912,7 @@ class StreamActivity : AppCompatActivity() {
         val alreadyResizing = pendingViewport != null
         pendingViewport = viewport
         if (!alreadyResizing) {
-            showConnectingOverlay("Fitting app to your screen…")
+            showConnectingOverlay(videoProgress.status("Fitting app to your screen…"))
             if (borrowedDesktop) {
                 pauseBorrowedMedia()
             } else {
@@ -989,10 +990,10 @@ class StreamActivity : AppCompatActivity() {
         val viewport = currentViewport(forCanvas = true)
         if (viewport.width != sessionWidth || viewport.height != sessionHeight || viewport.scale != sessionScale) {
             pendingViewport = viewport
-            showConnectingOverlay("Fitting app to your screen…")
+            showConnectingOverlay(videoProgress.status("Fitting app to your screen…"))
             sendViewport(viewport)
         } else {
-            showConnectingOverlay("Starting video…")
+            showConnectingOverlay(VideoProgress.STARTING)
             signalingClient?.startStream(sessionId)
         }
     }
@@ -1095,7 +1096,7 @@ class StreamActivity : AppCompatActivity() {
                             binding.surfaceVideo.addFrameListener({ hideConnectingOverlay() }, 0f)
                         }
                         IceConnectionState.DISCONNECTED -> {
-                            showConnectingOverlay("Reconnecting…")
+                            showConnectingOverlay(videoProgress.status(getString(R.string.stream_reconnecting)))
                             // Schedule reconnect if ICE doesn't recover.
                             iceDisconnectHandler.removeCallbacks(iceDisconnectRunnable)
                             if (preferences.autoReconnect) {
@@ -1138,6 +1139,7 @@ class StreamActivity : AppCompatActivity() {
         }
         binding.surfaceVideo.init(eglCtx, object : org.webrtc.RendererCommon.RendererEvents {
             override fun onFirstFrameRendered() {
+                videoProgress.frameRendered()
                 Log.i(TAG, "First video frame rendered launch_to_frame_ms=${android.os.SystemClock.elapsedRealtime() - launchedAtMs}")
                 hideConnectingOverlay()
             }
@@ -1190,19 +1192,12 @@ class StreamActivity : AppCompatActivity() {
                 }
                 when (state) {
                     SignalingClient.State.CONNECTED -> {
-                        if (sessionEstablished) {
-                            // Reconnection — try resuming the existing session
-                            // (keeps compositor and app alive).
-                            showConnectingOverlay("Reconnecting…")
-                            client.resumeSession(sessionId)
-                        } else {
-                            // First connection — create a new session.
-                            showConnectingOverlay("Opening…")
-                            requestAppSession()
-                        }
+                        showConnectingOverlay(VideoProgress.STARTING)
+                        if (sessionEstablished) client.resumeSession(sessionId) else requestAppSession()
                     }
                     SignalingClient.State.RECONNECTING -> {
-                        showConnectingOverlay(getString(if (client.hostLocked) R.string.stream_computer_locked else R.string.stream_reconnecting))
+                        if (client.hostLocked) showConnectingOverlay(getString(R.string.stream_computer_locked))
+                        else showConnectingOverlay(videoProgress.status(getString(R.string.stream_reconnecting)))
                     }
                     SignalingClient.State.DISCONNECTED -> {
                         showConnectingOverlay("Connection lost", showRetry = true)
@@ -1358,7 +1353,7 @@ class StreamActivity : AppCompatActivity() {
 
             is HostMessage.StreamStarted -> {
                 Log.i(TAG, "Stream started for $sessionId")
-                showConnectingOverlay("Starting video…")
+                showConnectingOverlay(VideoProgress.STARTING)
                 intervalStats.reset()
                 binding.surfaceVideo.addFrameListener({ hideConnectingOverlay() }, 0f)
                 // Create peer connection and wait for SDP offer
@@ -1605,7 +1600,7 @@ class StreamActivity : AppCompatActivity() {
         mediaRecoveryJob?.cancel()
         mediaRecoveryJob = null
         mediaRecovery.reset()
-        showConnectingOverlay("Reconnecting to $hostName…")
+        showConnectingOverlay(videoProgress.status(getString(R.string.stream_reconnecting)))
 
         dataChannelHandler?.close()
         dataChannelHandler = null
