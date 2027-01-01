@@ -638,9 +638,7 @@ class StreamActivity : AppCompatActivity() {
         binding.streamDock.dockHome.setOnClickListener { returnHome() }
         binding.streamDock.dockSettings.setOnClickListener { showAppSettings() }
         binding.streamDock.dockKeyboard.setOnClickListener { binding.surfaceVideo.toggleKeyboard() }
-        binding.streamDock.dockClose.isVisible = !borrowedDesktop && !secondDisplay
-        binding.streamDock.dockSettings.isVisible = !secondDisplay
-        binding.streamDock.dockDivider.isVisible = binding.streamDock.dockClose.isVisible
+        updateSessionControls(null)
         binding.streamDock.dockClose.contentDescription = getString(R.string.close_named_app, appName.ifEmpty { sessionId })
         binding.streamDock.dockClose.setOnClickListener {
             com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
@@ -721,6 +719,13 @@ class StreamActivity : AppCompatActivity() {
                 }
             }
         }
+    }
+
+    private fun updateSessionControls(borrowed: Boolean?) {
+        if (borrowed != null) borrowedDesktop = wholeDesktop || borrowed
+        binding.streamDock.dockClose.isVisible = !borrowedDesktop && !secondDisplay
+        binding.streamDock.dockSettings.isVisible = !secondDisplay
+        binding.streamDock.dockDivider.isVisible = binding.streamDock.dockClose.isVisible
     }
 
     private fun gestureChannel(): ((String, Boolean) -> Boolean)? {
@@ -1324,6 +1329,7 @@ class StreamActivity : AppCompatActivity() {
         when (msg) {
             is HostMessage.SessionCreated -> {
                 Log.i(TAG, "Session created: ${msg.msg.sessionId}")
+                updateSessionControls(msg.msg.borrowed)
                 sessionEstablished = true
                 sessionWidth = msg.msg.width
                 sessionHeight = msg.msg.height
@@ -1339,6 +1345,7 @@ class StreamActivity : AppCompatActivity() {
 
             is HostMessage.SessionResumed -> {
                 Log.i(TAG, "Session resumed: ${msg.msg.sessionId} (${msg.msg.width}x${msg.msg.height})")
+                updateSessionControls(msg.msg.borrowed)
                 sessionEstablished = true
                 if (msg.msg.width > 0 && msg.msg.height > 0) {
                     sessionWidth = msg.msg.width
@@ -1584,6 +1591,7 @@ class StreamActivity : AppCompatActivity() {
             touchHandler?.updateSessionSize(sessionWidth, sessionHeight)
             client?.sendRaw(dev.enzim.remote.signaling.encodeClientMessage(
                 dev.enzim.remote.signaling.AppLaunchMessage(
+                    windowLending = client.serverCapabilities.windowLending,
                     sessionId = sessionId, appId = appId, width = sessionWidth, height = sessionHeight,
                     scale = sessionScale, refreshHz = preferences.maxFps,
                 )

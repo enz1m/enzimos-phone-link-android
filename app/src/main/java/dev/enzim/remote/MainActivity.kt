@@ -295,7 +295,7 @@ class MainActivity : AppCompatActivity() {
                 HomeItem.Running(
                     session, app,
                     name = if (desktop) getString(R.string.desktop_title) else app?.name ?: session.sessionId,
-                    closable = !shared,
+                    closable = !(session.borrowed ?: shared),
                 )
             }
         }

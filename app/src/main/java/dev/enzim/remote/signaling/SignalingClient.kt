@@ -284,7 +284,7 @@ class SignalingClient(
     /** Resume an existing session. Validates session_id before sending. */
     fun resumeSession(sessionId: String) {
         require(validateSessionId(sessionId)) { "Invalid session_id: $sessionId" }
-        val msg = SessionResumeMessage(sessionId = sessionId)
+        val msg = SessionResumeMessage(sessionId = sessionId, windowLending = serverCapabilities.windowLending)
         sendRaw(encodeClientMessage(msg))
     }
 
@@ -347,7 +347,7 @@ class SignalingClient(
 
     /** Start streaming for a session. */
     fun startStream(sessionId: String) {
-        val msg = StreamStartMessage(sessionId = sessionId)
+        val msg = StreamStartMessage(sessionId = sessionId, windowLending = serverCapabilities.windowLending)
         sendRaw(encodeClientMessage(msg))
     }
 

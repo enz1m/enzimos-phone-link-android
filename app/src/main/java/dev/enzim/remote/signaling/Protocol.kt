@@ -128,11 +128,14 @@ data class SessionRequestMessage(
     @SerialName("refresh_hz") val refreshHz: Int = DEFAULT_REFRESH_HZ,
 )
 
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class SessionResumeMessage(
     val type: String = "session_resume",
     val v: Int = PROTOCOL_VERSION,
     @SerialName("session_id") val sessionId: String,
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    @SerialName("window_lending") val windowLending: Boolean = false,
 )
 
 @Serializable
@@ -187,11 +190,14 @@ data class IceMessage(
     @SerialName("sdp_m_line_index") val sdpMLineIndex: Int = 0,
 )
 
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class StreamStartMessage(
     val type: String = "stream_start",
     val v: Int = PROTOCOL_VERSION,
     @SerialName("session_id") val sessionId: String,
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    @SerialName("window_lending") val windowLending: Boolean = false,
 )
 
 @Serializable
@@ -222,6 +228,7 @@ data class ProbeMessage(
 @Serializable
 data class ComputerInfoRequest(val type: String = "computer_info", val v: Int = PROTOCOL_VERSION)
 
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class AppLaunchMessage(
     val type: String = "app_launch", val v: Int = PROTOCOL_VERSION,
@@ -229,6 +236,8 @@ data class AppLaunchMessage(
     @SerialName("app_id") val appId: String,
     val width: Int, val height: Int, val scale: Double,
     @SerialName("refresh_hz") val refreshHz: Int,
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    @SerialName("window_lending") val windowLending: Boolean = false,
 )
 
 @Serializable
@@ -600,6 +609,7 @@ data class PingMessage(
 
 @Serializable
 data class ServerCapabilities(
+    @SerialName("window_lending") val windowLending: Boolean = false,
     @SerialName("clipboard_result") val clipboardResult: Boolean = false,
     @SerialName("notification_receipts") val notificationReceipts: Boolean = false,
     @SerialName("notification_replay") val notificationReplay: Boolean = false,
@@ -668,6 +678,7 @@ data class SessionCreatedMessage(
     val height: Int,
     val scale: Double = DEFAULT_SCALE,
     @SerialName("refresh_hz") val refreshHz: Int = DEFAULT_REFRESH_HZ,
+    val borrowed: Boolean? = null,
 )
 
 @Serializable
@@ -678,6 +689,7 @@ data class SessionResumedMessage(
     val height: Int = 0,
     val scale: Double = DEFAULT_SCALE,
     @SerialName("refresh_hz") val refreshHz: Int = DEFAULT_REFRESH_HZ,
+    val borrowed: Boolean? = null,
 )
 
 @Serializable
@@ -750,6 +762,7 @@ data class SessionInfoItem(
     @SerialName("negotiation_state") val negotiationState: String = "",
     /** Catalog ID the host launched this session for, when known. */
     @SerialName("app_id") val appId: String? = null,
+    val borrowed: Boolean? = null,
 )
 
 @Serializable
