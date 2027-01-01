@@ -125,6 +125,7 @@ class ConnectionManager private constructor(private val app: Application) {
                     }
                     if (status == Status.NEEDS_PAIRING) store.markNeedsPairing(hostId, true)
                     updateState(hostId) { it.copy(status = status, address = client.connectedAddress.takeIf { status == Status.ONLINE }) }
+                    catalogTimeout?.cancel()
                     if (status == Status.ONLINE) {
                         searched = false
                         refresh()
@@ -150,7 +151,7 @@ class ConnectionManager private constructor(private val app: Application) {
                             if (revision != null && revision != state(hostId)?.catalogRevision) requestCatalog()
                         }
                         is HostMessage.AppListResult -> {
-                            catalogRequested = false
+                            catalogTimeout?.cancel()
                             val result = message.msg
                             updateState(hostId) { it.copy(catalog = result.apps, catalogRevision = result.revision) }
                             store.saveCatalog(hostId, protocolJson.encodeToString(CachedCatalog.serializer(), CachedCatalog(result.revision, result.apps)))
@@ -180,12 +181,13 @@ class ConnectionManager private constructor(private val app: Application) {
             }
         }
 
-        private var catalogRequested = false
+        private var catalogTimeout: Job? = null
 
         private fun requestCatalog() {
-            if (catalogRequested || client.state.value != SignalingClient.State.CONNECTED) return
-            catalogRequested = true
-            client.sendRaw(encodeClientMessage(AppListRequest()))
+            if (catalogTimeout?.isActive == true || client.state.value != SignalingClient.State.CONNECTED) return
+            if (client.sendRaw(encodeClientMessage(AppListRequest()))) {
+                catalogTimeout = scope.launch { delay(15_000) }
+            }
         }
 
         /** Fetch icons not cached yet, 32 per request (rate limit friendly). */
@@ -247,6 +249,7 @@ class ConnectionManager private constructor(private val app: Application) {
         }
 
         fun destroy() {
+            catalogTimeout?.cancel()
             jobs.forEach { it.cancel() }
             pollJob?.cancel()
             client.destroy()
