@@ -42,6 +42,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
@@ -81,6 +83,7 @@ class ShareManager private constructor(private val app: Application) {
     )
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val uploads = ConcurrentHashMap<String, Semaphore>()
     private val replies = ConcurrentHashMap<String, Channel<FileMessage>>()
     private val _transfers = MutableStateFlow<List<Transfer>>(emptyList())
     val transfers: StateFlow<List<Transfer>> = _transfers.asStateFlow()
@@ -201,7 +204,9 @@ class ShareManager private constructor(private val app: Application) {
             TransferService.hold(app)
             scope.launch {
                 try {
-                    send(transfer, input, mime)
+                    uploads.computeIfAbsent(hostId) { Semaphore(8) }.withPermit {
+                        send(transfer, input, mime)
+                    }
                 } catch (error: Exception) {
                     fail(transfer.id, error.message ?: "Transfer failed")
                     connections.connection(hostId)?.client?.sendRaw(encodeClientMessage(FileCancelRequest(transferId = transfer.id)))
@@ -368,7 +373,7 @@ class ShareManager private constructor(private val app: Application) {
     // ── Bookkeeping ──
 
     private fun track(transfer: Transfer) {
-        _transfers.update { list -> (list.filter { it.phase == Phase.ACTIVE } + transfer).takeLast(20) }
+        _transfers.update { list -> list + transfer }
         notifications.update(transfer)
     }
 
@@ -378,7 +383,12 @@ class ShareManager private constructor(private val app: Application) {
 
     private fun change(id: String, transform: (Transfer) -> Transfer) {
         var changed: Transfer? = null
-        _transfers.update { list -> list.map { if (it.id == id) transform(it).also { t -> changed = t } else it } }
+        _transfers.update { list -> list.map { if (it.id == id) transform(it).also { t -> changed = t } else it }
+            .let { all ->
+                val finished = all.count { it.phase != Phase.ACTIVE }
+                var excess = finished - 20
+                all.filter { it.phase == Phase.ACTIVE || excess-- <= 0 }
+            } }
         changed?.let(notifications::update)
     }
 
