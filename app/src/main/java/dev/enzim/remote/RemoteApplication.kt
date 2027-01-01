@@ -7,6 +7,7 @@ import com.google.android.material.color.DynamicColors
 class RemoteApplication : Application() {
     override fun onCreate() {
         super.onCreate()
+        dev.enzim.remote.phone.FindPhone.restoreVolume(this)
         DynamicColors.applyToActivitiesIfAvailable(this)
         // Start connecting to paired computers before the first frame, so
         // the home screen opens already connected.

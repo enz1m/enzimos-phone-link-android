@@ -29,7 +29,20 @@ object FindPhone {
     private const val NOTIFICATION_ID = 7402
     private const val TIMEOUT_MS = 120_000L
     private var player: MediaPlayer? = null
-    private var savedVolume = -1
+    private const val VOLUME = "alarm_volume"
+
+    fun restoreVolume(context: Context) {
+        val prefs = context.getSharedPreferences(CHANNEL, Context.MODE_PRIVATE)
+        val level = prefs.getInt(VOLUME, -1)
+        if (level < 0) return
+        runCatching {
+            val audio = context.getSystemService(AudioManager::class.java)
+            if (audio.getStreamVolume(AudioManager.STREAM_ALARM) == prefs.getInt("ring_level", audio.getStreamMaxVolume(AudioManager.STREAM_ALARM))) {
+                audio.setStreamVolume(AudioManager.STREAM_ALARM, level, 0)
+            }
+            prefs.edit().remove(VOLUME).remove("ring_level").commit()
+        }
+    }
     private val handler = Handler(Looper.getMainLooper())
     private val timeout = Runnable { stopNow() }
     private lateinit var appContext: Context
@@ -40,8 +53,12 @@ object FindPhone {
         appContext = context.applicationContext
         if (player != null) return@post
         val audio = appContext.getSystemService(AudioManager::class.java)
-        savedVolume = audio.getStreamVolume(AudioManager.STREAM_ALARM)
-        audio.setStreamVolume(AudioManager.STREAM_ALARM, audio.getStreamMaxVolume(AudioManager.STREAM_ALARM), 0)
+        val prefs = appContext.getSharedPreferences(CHANNEL, Context.MODE_PRIVATE)
+        val level = prefs.getInt(VOLUME, audio.getStreamVolume(AudioManager.STREAM_ALARM))
+        val maximum = audio.getStreamMaxVolume(AudioManager.STREAM_ALARM)
+        if (prefs.edit().putInt(VOLUME, level).putInt("ring_level", maximum).commit()) {
+            runCatching { audio.setStreamVolume(AudioManager.STREAM_ALARM, maximum, 0) }
+        }
         val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM) ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
         player = runCatching {
             MediaPlayer().apply {
@@ -68,10 +85,7 @@ object FindPhone {
         player = null
         if (::appContext.isInitialized) {
             vibrator().cancel()
-            if (savedVolume >= 0) {
-                appContext.getSystemService(AudioManager::class.java).setStreamVolume(AudioManager.STREAM_ALARM, savedVolume, 0)
-                savedVolume = -1
-            }
+            restoreVolume(appContext)
             appContext.getSystemService(NotificationManager::class.java).cancel(NOTIFICATION_ID)
         }
     }
