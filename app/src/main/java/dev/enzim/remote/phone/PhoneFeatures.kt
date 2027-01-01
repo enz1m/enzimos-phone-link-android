@@ -28,8 +28,8 @@ class PhoneFeatures private constructor(private val app: Application) {
         }, IntentFilter(Intent.ACTION_BATTERY_CHANGED))?.let(::batteryChanged)
     }
 
-    fun onConnected(client: SignalingClient) {
-        NotificationMirror.instance?.replay(client)
+    fun onConnected(hostId: String, client: SignalingClient) {
+        NotificationMirror.instance?.replay(hostId, client)
         if (battery >= 0) client.sendRaw(statusJson())
     }
 

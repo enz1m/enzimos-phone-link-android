@@ -130,7 +130,7 @@ class ConnectionManager private constructor(private val app: Application) {
                         searched = false
                         refresh()
                         dev.enzim.remote.share.ShareManager.get(app).onConnected(client)
-                        dev.enzim.remote.phone.PhoneFeatures.get(app).onConnected(client)
+                        dev.enzim.remote.phone.PhoneFeatures.get(app).onConnected(hostId, client)
                     }
                     syncPolling()
                 }
@@ -138,6 +138,7 @@ class ConnectionManager private constructor(private val app: Application) {
             jobs += scope.launch {
                 client.messages.collect { message ->
                     when (message) {
+                        is HostMessage.NotificationReceipt -> dev.enzim.remote.phone.NotificationMirror.confirm(hostId, message.receipt, message.accepted)
                         is HostMessage.ComputerInfoResult -> {
                             val info = message.msg.computer
                             updateState(hostId) { it.copy(info = info) }

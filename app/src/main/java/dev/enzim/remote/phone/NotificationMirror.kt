@@ -22,6 +22,13 @@ import dev.enzim.remote.signaling.PhoneNotificationMessage
 import dev.enzim.remote.signaling.PhoneNotificationRemovedMessage
 import dev.enzim.remote.signaling.encodeClientMessage
 import java.io.ByteArrayOutputStream
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Mirrors this phone's notifications to connected computers (KDE Connect
@@ -34,14 +41,77 @@ class NotificationMirror : NotificationListenerService() {
     private val preferences by lazy { Preferences(this) }
     private val connections get() = ConnectionManager.get(this)
     private val iconCache = HashMap<String, String?>()
-    /** Last content sent per key, so unchanged updates are not resent. */
-    private val sent = HashMap<String, Int>()
+    private val scope = CoroutineScope(Dispatchers.Main)
+    private val deliveries = mutableMapOf<String, Delivery>()
+
+    private class Item(val message: PhoneNotificationMessage?, val signature: Int, val attempt: Int = 1)
+
+    /** One outstanding request per computer. A newer update replaces an unsent one. */
+    private inner class Delivery(val host: String) {
+        val history = getSharedPreferences("mirrored-$host", Context.MODE_PRIVATE)
+        val queue = linkedMapOf<String, Item>()
+        private val exhausted = mutableMapOf<String, Int?>()
+        var worker: Job? = null
+
+        fun enqueue(key: String, item: Item) {
+            val signature = item.message?.let { item.signature }
+            if (exhausted.containsKey(key) && exhausted[key] == signature) return
+            exhausted.remove(key)
+            val queued = queue[key]
+            if (queued != null && (queued.message == null) == (item.message == null) && queued.signature == item.signature) return
+            queue[key] = item
+            if (worker?.isActive == true) return
+            worker = scope.launch {
+                while (queue.isNotEmpty()) {
+                    val client = connections.connection(host)?.client ?: break
+                    if (client.state.value != SignalingClient.State.CONNECTED) break
+                    val (key, next) = queue.entries.first()
+                    val receipt = if (client.serverCapabilities.notificationReceipts) ++nextReceipt else null
+                    val result = CompletableDeferred<Boolean>()
+                    if (receipt != null) waiting[host to receipt] = result
+                    val json = next.message?.let { encodeClientMessage(it.copy(receipt = receipt)) }
+                        ?: encodeClientMessage(PhoneNotificationRemovedMessage(key = key.take(500), receipt = receipt))
+                    val accepted = try {
+                        when {
+                            !client.sendRaw(json) -> null
+                            receipt == null -> true
+                            else -> withTimeoutOrNull(2500) { result.await() }
+                        }
+                    } finally {
+                        if (receipt != null) waiting.remove(host to receipt)
+                    }
+                    if (accepted == true) {
+                        val edit = history.edit()
+                        if (next.message == null) edit.remove(key) else edit.putInt(key, next.signature)
+                        edit.apply()
+                        queue.remove(key, next)
+                    } else if (queue.remove(key, next) && accepted == null) {
+                        if (next.attempt < 3) {
+                            queue[key] = Item(next.message, next.signature, next.attempt + 1)
+                        } else {
+                            exhausted[key] = next.message?.let { next.signature }
+                        }
+                    }
+                    delay(if (accepted == null) 1000 else 100)
+                }
+            }
+        }
+
+        fun reset() {
+            worker?.cancel()
+            queue.clear()
+            exhausted.clear()
+        }
+
+        fun withdraw(key: String) = enqueue(key, Item(null, 0))
+    }
+
     private var linked = false
 
     override fun onListenerConnected() {
         instance = this
         updateLink()
-        connections.hosts.value.forEach { connections.connection(it.hostId)?.client?.let(::replay) }
+        connections.hosts.value.forEach { connections.connection(it.hostId)?.client?.let { client -> replay(it.hostId, client) } }
     }
 
     override fun onListenerDisconnected() {
@@ -63,25 +133,50 @@ class NotificationMirror : NotificationListenerService() {
     }
 
     private fun withdraw() {
-        sent.keys.forEach { broadcast(encodeClientMessage(PhoneNotificationRemovedMessage(key = it.take(500)))) }
-        sent.clear()
+        deliveries.values.forEach { delivery ->
+            (delivery.history.all.keys + delivery.queue.keys).forEach(delivery::withdraw)
+        }
     }
 
-    fun replay(client: SignalingClient) {
+    fun replay(host: String, client: SignalingClient) {
         if (!preferences.mirrorNotifications || !client.serverCapabilities.notificationReplay) return
-        runCatching { activeNotifications }.getOrNull()?.forEach { mirror(it, client) }
+        val active = runCatching { activeNotifications }.getOrNull() ?: return
+        val delivery = deliveries.getOrPut(host) { Delivery(host) }
+        delivery.reset()
+        val previous = delivery.history.all
+        val updates = active.sortedByDescending { it.postTime }.mapNotNull { item(it) }
+        val keys = updates.mapTo(mutableSetOf()) { it.message!!.key }
+        (previous.keys - keys).forEach(delivery::withdraw)
+        val unseen = updates.filter { previous[it.message!!.key] != it.signature }.map { it.message!!.key }
+        val fresh = unseen.toSet()
+        for (update in updates) {
+            val message = update.message!!
+            val quiet = message.key !in fresh
+            val silent = !quiet && unseen.size > 3 && message.key != unseen.first() && client.serverCapabilities.notificationReceipts
+            delivery.enqueue(message.key, Item(message.copy(quiet = quiet, silent = silent), update.signature))
+        }
     }
 
-    override fun onNotificationPosted(sbn: StatusBarNotification) = mirror(sbn, null)
+    override fun onNotificationPosted(sbn: StatusBarNotification) {
+        if (!preferences.mirrorNotifications) return
+        val update = item(sbn) ?: return
+        val key = update.message!!.key
+        connections.hosts.value.filter { it.status == ConnectionManager.Status.ONLINE }.forEach {
+            val delivery = deliveries.getOrPut(it.hostId) { Delivery(it.hostId) }
+            val queued = delivery.queue[key]
+            val previous = if (queued == null) delivery.history.all[key] else queued.message?.let { queued.signature }
+            if (previous != update.signature) delivery.enqueue(key, update)
+        }
+    }
 
-    private fun mirror(sbn: StatusBarNotification, recipient: SignalingClient?) {
-        if (!preferences.mirrorNotifications || !mirrorable(sbn)) return
+    private fun item(sbn: StatusBarNotification): Item? {
+        if (!mirrorable(sbn)) return null
         val n = sbn.notification
         val extras = n.extras
         val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
         val text = (extras.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: extras.getCharSequence(Notification.EXTRA_TEXT))
             ?.toString().orEmpty()
-        if (title.isBlank() && text.isBlank()) return
+        if (title.isBlank() && text.isBlank()) return null
         val actions = n.actions.orEmpty().take(MAX_ACTIONS).mapIndexed { index, action ->
             NotificationActionInfo(
                 id = index.toString(),
@@ -90,10 +185,7 @@ class NotificationMirror : NotificationListenerService() {
             )
         }
         val signature = listOf(title, text, actions).hashCode()
-        if (recipient == null && sent[sbn.key] == signature) return
-        sent[sbn.key] = signature
         val message = PhoneNotificationMessage(
-            quiet = recipient != null,
             key = sbn.key.take(500),
             app = sbn.packageName,
             appName = appName(sbn.packageName),
@@ -102,18 +194,21 @@ class NotificationMirror : NotificationListenerService() {
             icon = icon(sbn.packageName),
             actions = actions,
         )
-        val json = encodeClientMessage(message)
-        if (recipient == null) broadcast(json) else recipient.sendRaw(json)
+        return Item(message, signature)
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
-        if (sent.remove(sbn.key) == null) return
-        broadcast(encodeClientMessage(PhoneNotificationRemovedMessage(key = sbn.key.take(500))))
+        val key = sbn.key.take(500)
+        deliveries.values.forEach {
+            if (key in it.queue || it.history.contains(key)) it.withdraw(key)
+        }
     }
+
+    private fun known(key: String) = deliveries.values.any { it.history.contains(key) }
 
     /** Run an action chosen on a computer; reply text goes into its RemoteInput. */
     fun invoke(key: String, actionId: String, text: String?) {
-        if (!preferences.mirrorNotifications || key !in sent) return
+        if (!preferences.mirrorNotifications || !known(key)) return
         val sbn = runCatching { getActiveNotifications(arrayOf(key)) }.getOrNull()?.firstOrNull() ?: return
         val action = sbn.notification.actions?.getOrNull(actionId.toIntOrNull() ?: -1) ?: return
         try {
@@ -132,7 +227,7 @@ class NotificationMirror : NotificationListenerService() {
     }
 
     fun dismiss(key: String) {
-        if (!preferences.mirrorNotifications || key !in sent) return
+        if (!preferences.mirrorNotifications || !known(key)) return
         runCatching { cancelNotification(key) }
     }
 
@@ -145,11 +240,6 @@ class NotificationMirror : NotificationListenerService() {
         val ranking = Ranking()
         if (currentRanking?.getRanking(sbn.key, ranking) == true && ranking.importance < NotificationManager.IMPORTANCE_DEFAULT) return false
         return true
-    }
-
-    private fun broadcast(json: String) {
-        connections.hosts.value.filter { it.status == ConnectionManager.Status.ONLINE }
-            .forEach { connections.connection(it.hostId)?.client?.sendRaw(json) }
     }
 
     private fun appName(pkg: String): String = runCatching {
@@ -166,6 +256,14 @@ class NotificationMirror : NotificationListenerService() {
     }
 
     companion object {
+        // Withdrawals can finish after Android unbinds the listener.
+        private var nextReceipt = 0L
+        private val waiting = mutableMapOf<Pair<String, Long>, CompletableDeferred<Boolean>>()
+
+        fun confirm(host: String, receipt: Long, accepted: Boolean) {
+            waiting[host to receipt]?.complete(accepted)
+        }
+
         private const val TAG = "NotificationMirror"
         private const val ICON_SIZE = 64
         private const val MAX_ACTIONS = 6

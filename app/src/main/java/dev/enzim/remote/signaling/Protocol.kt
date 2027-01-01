@@ -376,6 +376,10 @@ data class NotificationActionInfo(val id: String, val title: String, val reply: 
 data class PhoneNotificationMessage(
     @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
     val quiet: Boolean = false,
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val silent: Boolean = false,
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val receipt: Long? = null,
     val type: String = "phone_notification",
     val v: Int = PROTOCOL_VERSION,
     val key: String,
@@ -388,7 +392,12 @@ data class PhoneNotificationMessage(
 )
 
 @Serializable
-data class PhoneNotificationRemovedMessage(val type: String = "phone_notification_removed", val v: Int = PROTOCOL_VERSION, val key: String)
+@OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+data class PhoneNotificationRemovedMessage(
+    val type: String = "phone_notification_removed", val v: Int = PROTOCOL_VERSION, val key: String,
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val receipt: Long? = null,
+)
 
 @Serializable
 data class PhoneStatusMessage(val type: String = "phone_status", val v: Int = PROTOCOL_VERSION, val battery: Int, val charging: Boolean)
@@ -592,6 +601,7 @@ data class PingMessage(
 @Serializable
 data class ServerCapabilities(
     @SerialName("clipboard_result") val clipboardResult: Boolean = false,
+    @SerialName("notification_receipts") val notificationReceipts: Boolean = false,
     @SerialName("notification_replay") val notificationReplay: Boolean = false,
     val input: List<String> = emptyList(),
     @SerialName("video_codecs") val videoCodecs: List<String> = emptyList(),
@@ -830,6 +840,7 @@ sealed class HostMessage {
     data class AppIconsResult(val msg: AppIconsResultMessage) : HostMessage()
     data class File(val msg: FileMessage) : HostMessage()
     data class Clipboard(val msg: ClipboardText) : HostMessage()
+    data class NotificationReceipt(val receipt: Long, val accepted: Boolean) : HostMessage()
     data class ShareResult(val msg: ClipboardResult) : HostMessage()
     data object ClipboardAck : HostMessage()
     data class NotificationAction(val msg: NotificationActionMessage) : HostMessage()
@@ -884,6 +895,10 @@ fun parseHostMessage(text: String): HostMessage {
             "file_finished", "file_cancelled", "file_error" ->
                 HostMessage.File(protocolJson.decodeFromString<FileMessage>(text))
             "clipboard" -> HostMessage.Clipboard(protocolJson.decodeFromString<ClipboardText>(text))
+            "notification_receipt" -> HostMessage.NotificationReceipt(
+                element.jsonObject.getValue("receipt").jsonPrimitive.content.toLong(),
+                element.jsonObject.getValue("accepted").jsonPrimitive.content.toBooleanStrict(),
+            )
             "clipboard_result" -> HostMessage.ShareResult(protocolJson.decodeFromString<ClipboardResult>(text))
             "clipboard_ack", "ack" -> HostMessage.ClipboardAck
             "notification_action" -> HostMessage.NotificationAction(protocolJson.decodeFromString<NotificationActionMessage>(text))

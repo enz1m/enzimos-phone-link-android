@@ -46,6 +46,18 @@ class ShareProtocolTest {
         assertEquals("hi", clip.msg.text)
     }
 
+    @Test fun notificationReceiptsStayOptionalOnTheWire() {
+        val message = dev.enzim.remote.signaling.PhoneNotificationMessage(
+            key = "mail", app = "mail", appName = "Mail", title = "Message",
+        )
+        val legacy = encodeClientMessage(message)
+        assertTrue(listOf("receipt", "silent", "quiet").none { it in legacy })
+        val burst = encodeClientMessage(message.copy(receipt = 42, silent = true))
+        assertTrue("\"silent\":true" in burst && "\"receipt\":42" in burst)
+        assertEquals(HostMessage.NotificationReceipt(42, true),
+            parseHostMessage("""{"type":"notification_receipt","v":1,"receipt":42,"accepted":true}"""))
+    }
+
     @Test fun receivedNamesCannotEscapeDownloads() {
         assertEquals("passwd", ShareManager.safeName("../../etc/passwd"))
         assertEquals("bashrc", ShareManager.safeName(".bashrc"))
