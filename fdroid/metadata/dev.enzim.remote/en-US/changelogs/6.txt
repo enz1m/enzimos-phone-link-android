@@ -1,0 +1,5 @@
+* Use an open app on your phone and return it to the same place on your computer
+* Connection and error screens follow your phone’s light or dark theme
+* Long computer names wrap onto another line
+
+Works with older computers. Moving an open window to your phone requires an updated enzimOS desktop.
