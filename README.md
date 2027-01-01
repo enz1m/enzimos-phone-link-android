@@ -53,6 +53,10 @@ x86-64. They install as `dev.enzim.remote.debug` on Android 8 or later.
 The [host signaling protocol](https://github.com/enz1m/enzimos-phone-link/blob/main/docs/signaling-protocol.md)
 documents the messages the app exchanges with the computer.
 
+## Community
+
+Questions, ideas or something to show? Join the [enzimOS forum](https://forum.enzim.dev).
+
 ## License
 
 [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE).
