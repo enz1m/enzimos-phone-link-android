@@ -57,7 +57,7 @@
                 android:gravity="center"
                 android:orientation="vertical"
                 android:padding="24dp"
-                android:background="@color/overlay_background"
+                android:background="?attr/colorSurface"
                 android:clickable="true"
                 android:visibility="visible">
 
@@ -77,7 +77,7 @@
                     android:layout_marginTop="16dp"
                     android:gravity="center"
                     android:text="@string/status_connecting"
-                    android:textColor="@android:color/white"
+                    android:textColor="?attr/colorOnSurface"
                     android:textAppearance="@style/TextAppearance.Material3.BodyLarge" />
 
                 <LinearLayout
@@ -102,8 +102,8 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="@string/remote_home"
-                        android:textColor="@android:color/white"
-                        app:strokeColor="@android:color/white" />
+                        android:textColor="?attr/colorPrimary"
+                        app:strokeColor="?attr/colorOutline" />
                 </LinearLayout>
             </LinearLayout>
 
