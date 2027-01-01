@@ -52,6 +52,7 @@ class ShareProtocolTest {
         assertEquals("file", ShareManager.safeName(" "))
         assertEquals(24, ShareManager.newId().length)
     }
+    @Config(sdk = [28, 35])
     @Test fun clipboardFocusDoesNotReplayExistingTextOrShareSensitiveCopies() {
         val app = RuntimeEnvironment.getApplication()
         Preferences(app).clipboardSharing = true

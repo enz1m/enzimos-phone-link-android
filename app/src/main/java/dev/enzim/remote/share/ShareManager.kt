@@ -165,7 +165,7 @@ class ShareManager private constructor(private val app: Application) {
     }.getOrNull()?.takeIf { it.isNotEmpty() && it.toByteArray().size <= MAX_CLIPBOARD_TEXT }
 
     private fun isSensitive(description: ClipDescription): Boolean =
-        Build.VERSION.SDK_INT >= 33 && description.extras?.getBoolean(ClipDescription.EXTRA_IS_SENSITIVE) == true
+        runCatching { description.extras?.getBoolean("android.content.extra.IS_SENSITIVE") }.getOrNull() == true
 
     /** Put text on online computers' clipboards; returns how many received it. */
     fun sendText(text: String, hostId: String? = null): Int {
