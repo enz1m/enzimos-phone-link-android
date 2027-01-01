@@ -2007,11 +2007,14 @@ class StreamActivity : AppCompatActivity() {
         val width = binding.videoContainer.width
         val height = binding.videoContainer.height
         if (width <= 0 || height <= 0 || videoWidth <= 0 || videoHeight <= 0) return
-        val fixedCanvas = !isInPictureInPictureMode && contentResize?.let { it.withinSurface(currentViewport(), width, height, imeVisible || it.cropping) } != null
+        val target = currentViewport()
+        val fixedCanvas = !isInPictureInPictureMode && contentResize?.let { it.withinSurface(target, width, height, imeVisible || it.cropping) } != null
+        val fill = fixedCanvas && appSettings.shape == AppStreamSettings.SHAPE_FILL
         val keyboardView = desktopKeyboardView.takeIf { (wholeDesktop || desktopView) && imeVisible }
         val size = keyboardView?.size(width) ?: if (fixedCanvas) {
             dev.enzim.remote.video.VideoLayout.fitWorkArea(videoWidth, videoHeight,
-                contentResize?.height?.coerceIn(1, videoHeight) ?: videoHeight, width, height)
+                contentResize?.height?.coerceIn(1, videoHeight) ?: videoHeight, width, height,
+                fill && !imeVisible && !secondDisplay && target.width == videoWidth && target.height == videoHeight)
         } else dev.enzim.remote.video.VideoLayout.fit(videoWidth, videoHeight, width, height, false)
         if (keyboardView != null && !desktopKeyboardAnchored && height < size.height) {
             setVideoZoom(keyboardView.focused(size, width, height))
@@ -2019,7 +2022,7 @@ class StreamActivity : AppCompatActivity() {
         }
         // A filling canvas stays anchored under the status bar while the keyboard reserves its
         // bottom; a chosen shape is letterboxed in the middle.
-        val gravity = if (fixedCanvas && appSettings.shape == AppStreamSettings.SHAPE_FILL) android.view.Gravity.TOP or android.view.Gravity.CENTER_HORIZONTAL
+        val gravity = if (fill) android.view.Gravity.TOP or android.view.Gravity.CENTER_HORIZONTAL
             else android.view.Gravity.CENTER
         val targetW = size.width
         val targetH = size.height
