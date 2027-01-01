@@ -317,4 +317,5 @@
     <string name="webcam_hint">Webcam on: in video apps on the computer, pick the camera ending in “(enzimOS Remote)”.</string>
     <string name="mirror_hint">Mirroring: this screen shows in a window on the computer.</string>
     <string name="home_second_screen">Extend</string>
+    <string name="share_declined">%1$s did not accept the clipboard text.</string>
 </resources>

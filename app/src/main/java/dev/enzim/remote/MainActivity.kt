@@ -86,10 +86,10 @@ class MainActivity : AppCompatActivity() {
 
     private fun sendClipboard() {
         val hostId = selectedId ?: return
-        val sent = dev.enzim.remote.share.ShareManager.get(this).sendClipboardNow(hostId)
-        val message = if (sent) getString(R.string.home_clipboard_sent, manager.state(hostId)?.name.orEmpty())
-            else getString(R.string.home_clipboard_empty)
-        android.widget.Toast.makeText(this, message, android.widget.Toast.LENGTH_SHORT).show()
+        lifecycleScope.launch {
+            val message = dev.enzim.remote.share.ShareManager.get(this@MainActivity).shareExplicitly(hostId)
+            android.widget.Toast.makeText(this@MainActivity, message, android.widget.Toast.LENGTH_SHORT).show()
+        }
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {

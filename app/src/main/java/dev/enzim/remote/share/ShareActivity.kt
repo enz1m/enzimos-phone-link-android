@@ -21,6 +21,7 @@ import kotlinx.coroutines.withTimeoutOrNull
  * only one is paired and online.
  */
 class ShareActivity : AppCompatActivity() {
+    private var sending = false
     private var uris: List<Uri> = emptyList()
     private var text: String? = null
 
@@ -66,7 +67,7 @@ class ShareActivity : AppCompatActivity() {
                         else Toast.makeText(this, getString(R.string.share_offline_toast, host.name), Toast.LENGTH_LONG).show()
                     }
                     .setNegativeButton(android.R.string.cancel, null)
-                    .setOnDismissListener { finish() }
+                    .setOnDismissListener { if (!sending) finish() }
                     .show()
             }
         }
@@ -74,15 +75,15 @@ class ShareActivity : AppCompatActivity() {
 
     private fun send(host: ConnectionManager.HostState) {
         val share = ShareManager.get(this)
-        val message = text?.let {
-            if (share.sendText(it, host.hostId) > 0) getString(R.string.share_text_sent, host.name)
-            else getString(R.string.share_failed, host.name)
-        } ?: run {
-            val started = share.sendFiles(host.hostId, uris)
-            resources.getQuantityString(R.plurals.share_files_sending, started, started, host.name)
+        sending = true
+        lifecycleScope.launch {
+            val message = text?.let { share.shareExplicitly(host.hostId, it) } ?: run {
+                val started = share.sendFiles(host.hostId, uris)
+                resources.getQuantityString(R.plurals.share_files_sending, started, started, host.name)
+            }
+            Toast.makeText(this@ShareActivity, message, Toast.LENGTH_SHORT).show()
+            finish()
         }
-        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
-        finish()
     }
 
     @Suppress("DEPRECATION")

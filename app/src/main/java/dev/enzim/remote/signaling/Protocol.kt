@@ -359,6 +359,11 @@ data class FileCancelRequest(
 data class ClipboardSyncRequest(val type: String = "clipboard_sync", val v: Int = PROTOCOL_VERSION, val enabled: Boolean)
 
 @Serializable
+data class ClipboardShare(val type: String = "clipboard_share", val v: Int = PROTOCOL_VERSION,
+    @SerialName("request_id") val requestId: String, val text: String)
+@Serializable
+data class ClipboardResult(@SerialName("request_id") val requestId: String, val accepted: Boolean)
+@Serializable
 data class ClipboardText(val type: String = "clipboard", val v: Int = PROTOCOL_VERSION, val text: String)
 
 // ── Phone features: notifications, status, find my phone ──
@@ -586,6 +591,7 @@ data class PingMessage(
 
 @Serializable
 data class ServerCapabilities(
+    @SerialName("clipboard_result") val clipboardResult: Boolean = false,
     @SerialName("notification_replay") val notificationReplay: Boolean = false,
     val input: List<String> = emptyList(),
     @SerialName("video_codecs") val videoCodecs: List<String> = emptyList(),
@@ -824,6 +830,7 @@ sealed class HostMessage {
     data class AppIconsResult(val msg: AppIconsResultMessage) : HostMessage()
     data class File(val msg: FileMessage) : HostMessage()
     data class Clipboard(val msg: ClipboardText) : HostMessage()
+    data class ShareResult(val msg: ClipboardResult) : HostMessage()
     data object ClipboardAck : HostMessage()
     data class NotificationAction(val msg: NotificationActionMessage) : HostMessage()
     data class NotificationDismiss(val msg: NotificationDismissMessage) : HostMessage()
@@ -877,6 +884,7 @@ fun parseHostMessage(text: String): HostMessage {
             "file_finished", "file_cancelled", "file_error" ->
                 HostMessage.File(protocolJson.decodeFromString<FileMessage>(text))
             "clipboard" -> HostMessage.Clipboard(protocolJson.decodeFromString<ClipboardText>(text))
+            "clipboard_result" -> HostMessage.ShareResult(protocolJson.decodeFromString<ClipboardResult>(text))
             "clipboard_ack", "ack" -> HostMessage.ClipboardAck
             "notification_action" -> HostMessage.NotificationAction(protocolJson.decodeFromString<NotificationActionMessage>(text))
             "notification_dismiss" -> HostMessage.NotificationDismiss(protocolJson.decodeFromString<NotificationDismissMessage>(text))

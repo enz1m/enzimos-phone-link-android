@@ -166,7 +166,7 @@ class ConnectionManager private constructor(private val app: Application) {
                             updateState(hostId) { it.copy(sessions = message.msg.sessions, sessionsLoaded = true) }
                         is HostMessage.SessionEvent, is HostMessage.SessionStopped,
                         is HostMessage.SessionCreated, is HostMessage.StreamStopped -> client.listSessions()
-                        is HostMessage.File, is HostMessage.Clipboard ->
+                        is HostMessage.File, is HostMessage.Clipboard, is HostMessage.ShareResult ->
                             dev.enzim.remote.share.ShareManager.get(app).onMessage(hostId, message)
                         is HostMessage.Uplink -> dev.enzim.remote.uplink.UplinkService.onMessage(message)
                         is HostMessage.NotificationAction, is HostMessage.NotificationDismiss, is HostMessage.Ring ->

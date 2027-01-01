@@ -19,6 +19,8 @@ import dev.enzim.remote.R
 import dev.enzim.remote.connection.ConnectionManager
 import dev.enzim.remote.settings.Preferences
 import dev.enzim.remote.signaling.ClipboardSyncRequest
+import dev.enzim.remote.signaling.ClipboardShare
+import kotlinx.coroutines.CompletableDeferred
 import dev.enzim.remote.signaling.ClipboardText
 import dev.enzim.remote.signaling.FILE_CHUNK_SIZE
 import dev.enzim.remote.signaling.FileCancelRequest
@@ -115,6 +117,7 @@ class ShareManager private constructor(private val app: Application) {
                 if (file.type == "file_offer") receive(hostId, file)
                 else replies[file.transferId]?.trySend(file)
             }
+            is HostMessage.ShareResult -> confirmations[hostId to message.msg.requestId]?.complete(message.msg.accepted)
             is HostMessage.Clipboard -> if (preferences.clipboardSharing) setPhoneClipboard(message.msg.text)
             else -> Unit
         }
@@ -155,6 +158,32 @@ class ShareManager private constructor(private val app: Application) {
         val text = readClipboardText() ?: return
         if (text == lastRemoteText) return
         sendText(text)
+    }
+
+    private val confirmations = ConcurrentHashMap<Pair<String, String>, CompletableDeferred<Boolean>>()
+
+    suspend fun shareExplicitly(hostId: String, text: String? = readClipboardText()): String {
+        if (text.isNullOrEmpty()) return app.getString(R.string.home_clipboard_empty)
+        val name = connections.state(hostId)?.name.orEmpty()
+        val failure = app.getString(R.string.share_failed, name)
+        val client = connections.connection(hostId)?.client ?: return failure
+        if (text.toByteArray().size > MAX_CLIPBOARD_TEXT) return failure
+        if (!client.serverCapabilities.clipboardResult) {
+            return if (sendText(text, hostId) > 0) app.getString(R.string.share_text_sent, name) else failure
+        }
+        val id = newId()
+        val result = CompletableDeferred<Boolean>()
+        confirmations[hostId to id] = result
+        try {
+            if (!client.sendRaw(encodeClientMessage(ClipboardShare(requestId = id, text = text)))) return failure
+            return when (withTimeoutOrNull(5_000) { result.await() }) {
+                true -> app.getString(R.string.home_clipboard_sent, name)
+                false -> app.getString(R.string.share_declined, name)
+                null -> failure
+            }
+        } finally {
+            confirmations.remove(hostId to id)
+        }
     }
 
     /** Explicit "Send clipboard": sends even unchanged text. */
