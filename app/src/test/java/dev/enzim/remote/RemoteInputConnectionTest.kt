@@ -54,6 +54,14 @@ class RemoteInputConnectionTest {
         assertEquals(List(3) { listOf(key(14, true), key(14, false)) }.flatten() + text("ab"), sent)
     }
 
+    @Test fun convertedTextIsSentOnlyWhenFinished() {
+        val c = connection()
+        listOf("\uff4b", "\u304b", "\u304b\uff4e").forEach { c.setComposingText(it, 1) }
+        assertTrue(sent.isEmpty())
+        c.commitText("\u6f22", 1)
+        assertEquals(listOf(text("\u6f22")), sent)
+    }
+
     @Test fun closeKeepsWhatWasTypedAndRejectsLateImeCalls() {
         val c = connection()
         c.setComposingText("draft", 1)

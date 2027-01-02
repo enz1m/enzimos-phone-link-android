@@ -6,16 +6,19 @@ import android.text.SpannableStringBuilder
 import android.view.KeyEvent
 import android.view.View
 import android.view.inputmethod.BaseInputConnection
+import android.view.inputmethod.InputMethodManager
 
 /**
  * IME bridge. Only the uncommitted composition is mirrored locally; the remote
  * editor's text and selection are not available to Android. The composition is
- * sent as it changes, so handing the app back mid-word keeps what was typed.
+ * sent as it changes, so handing the app back mid-word keeps what was typed;
+ * keyboards that convert text, such as Japanese ones, send it once finished.
  */
 class RemoteInputConnection(
     targetView: View,
     private val onText: (String) -> Unit,
 ) : BaseInputConnection(targetView, true) {
+    private val keyboards = targetView.context.getSystemService(InputMethodManager::class.java)
     // Full-editor mode prevents BaseInputConnection from synthesizing key events
     // for text that we already send through the control channel.
     private val draft = SpannableStringBuilder()
@@ -38,7 +41,7 @@ class RemoteInputConnection(
     override fun setComposingText(text: CharSequence?, newCursorPosition: Int): Boolean {
         if (closed || text == null) return false
         val result = super.setComposingText(text, newCursorPosition)
-        syncDraft()
+        draftChanged()
         return result
     }
 
@@ -83,7 +86,7 @@ class RemoteInputConnection(
                 repeat(remoteDraft.codePointCount(0, remoteDraft.length) + missing) { tapKey(14) }
                 remoteDraft = ""
             }
-            syncDraft()
+            draftChanged()
             repeat((after - localAfter).coerceAtLeast(0)) { tapKey(111) }
         }
         return result
@@ -106,7 +109,7 @@ class RemoteInputConnection(
                 event.keyCode == KeyEvent.KEYCODE_FORWARD_DEL && end < draft.length ->
                     draft.delete(end, Character.offsetByCodePoints(draft, end, 1))
             }
-            syncDraft()
+            draftChanged()
             localKeyUps.add(event.keyCode)
             return true
         }
@@ -126,13 +129,26 @@ class RemoteInputConnection(
     }
 
     private fun flushDraft() {
-        syncDraft()
+        syncDraft(draft.toString())
         clearDraft()
     }
 
-    /** Replaces only the part of the remote copy that differs from the draft. */
-    private fun syncDraft() {
-        val text = draft.toString().replace("\r\n", "\n").replace('\r', '\n')
+    private fun draftChanged() = syncDraft(if (convertsText()) "" else draft.toString())
+
+    /** Whether the draft is the raw material of Chinese, Japanese or Korean text, to be read only when finished. */
+    private fun convertsText(): Boolean {
+        @Suppress("DEPRECATION") // Some keyboards set only the older locale field.
+        val language = keyboards?.currentInputMethodSubtype?.let { it.languageTag.ifEmpty { it.locale } }.orEmpty()
+        return language.take(2).lowercase() in CONVERTED_LANGUAGES ||
+            draft.codePoints().anyMatch {
+                Character.UnicodeScript.of(it) in CONVERTED_SCRIPTS ||
+                    Character.UnicodeBlock.of(it) == Character.UnicodeBlock.HALFWIDTH_AND_FULLWIDTH_FORMS
+            }
+    }
+
+    /** Replaces only the part of the remote copy that differs from [draft]. */
+    private fun syncDraft(draft: String) {
+        val text = draft.replace("\r\n", "\n").replace('\r', '\n')
         var same = remoteDraft.commonPrefixWith(text).length
         if (same > 0 && same < maxOf(remoteDraft.length, text.length) && remoteDraft[same - 1].isHighSurrogate()) same--
         repeat(remoteDraft.codePointCount(same, remoteDraft.length)) { tapKey(14) }
@@ -165,5 +181,13 @@ class RemoteInputConnection(
     private fun tapKey(code: Int) {
         onText(ControlMessageSerializer.key(code, true))
         onText(ControlMessageSerializer.key(code, false))
+    }
+
+    private companion object {
+        val CONVERTED_LANGUAGES = setOf("zh", "ja", "ko")
+        val CONVERTED_SCRIPTS = setOf(
+            Character.UnicodeScript.HAN, Character.UnicodeScript.HIRAGANA, Character.UnicodeScript.KATAKANA,
+            Character.UnicodeScript.HANGUL, Character.UnicodeScript.BOPOMOFO,
+        )
     }
 }
