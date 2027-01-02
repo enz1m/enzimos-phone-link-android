@@ -38,7 +38,7 @@ class StreamSurfaceView @JvmOverloads constructor(
             EditorInfo.IME_FLAG_NO_FULLSCREEN or
             EditorInfo.IME_ACTION_NONE
 
-        inputConnection?.closeConnection()
+        // Android closes a replaced connection itself; a keyboard may go on using the earlier one.
         return RemoteInputConnection(this) { msg ->
             onTextMessage?.invoke(msg)
         }.also { inputConnection = it }

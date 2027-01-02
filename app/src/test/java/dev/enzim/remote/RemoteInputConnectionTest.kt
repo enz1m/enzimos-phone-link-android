@@ -58,14 +58,12 @@ class RemoteInputConnectionTest {
         assertEquals(listOf(text("draft")), sent)
     }
 
-    @Test fun editorRestartClosesTheOldConnection() {
+    @Test fun keyboardMayGoOnUsingAnEarlierConnection() {
         val view = StreamSurfaceView(context)
         view.onTextMessage = sent::add
         val first = view.onCreateInputConnection(EditorInfo())
-        first.setComposingText("old", 1)
-        val second = view.onCreateInputConnection(EditorInfo())
-        assertFalse(first.commitText("stale", 1))
-        second.commitText("new", 1)
-        assertEquals(listOf(text("old"), text("new")), sent)
+        view.onCreateInputConnection(EditorInfo())
+        first.commitText("word", 1)
+        assertEquals(listOf(text("word")), sent)
     }
 }
