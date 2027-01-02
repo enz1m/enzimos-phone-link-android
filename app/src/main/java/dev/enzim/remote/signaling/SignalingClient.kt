@@ -18,6 +18,7 @@ import okhttp3.WebSocket
 import okhttp3.WebSocketListener
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 
 /** Paired links require pinned TLS before sending any credentials. */
 class SignalingClient(
@@ -86,6 +87,11 @@ class SignalingClient(
     /** The computer answers but refuses phones until someone unlocks it. */
     @Volatile
     var hostLocked = false
+        private set
+
+    /** Certificate presented instead of the pinned one while no address reached the paired computer. */
+    @Volatile
+    var unexpectedCertificate: String? = null
         private set
 
     @Volatile
@@ -418,6 +424,7 @@ class SignalingClient(
         val gen = generation.incrementAndGet()
         val won = AtomicBoolean(false)
         val remaining = AtomicInteger(tlsCandidates.size)
+        val mismatch = AtomicReference<String?>()
         val (base, trust) = tlsFor(currentPin)
         val client = base.newBuilder().pingInterval(BACKGROUND_PING_INTERVAL_MS, java.util.concurrent.TimeUnit.MILLISECONDS).build()
         tlsCandidates.forEachIndexed { index, address ->
@@ -427,7 +434,7 @@ class SignalingClient(
                     remaining.decrementAndGet()
                     return@launch
                 }
-                openCandidate(client, trust, address, currentPin, gen, won, remaining, index, tlsCandidates.size)
+                openCandidate(client, trust, address, currentPin, gen, won, remaining, mismatch, index, tlsCandidates.size)
             }
         }
     }
@@ -440,6 +447,7 @@ class SignalingClient(
         gen: Int,
         won: AtomicBoolean,
         remaining: AtomicInteger,
+        mismatch: AtomicReference<String?>,
         index: Int,
         total: Int,
     ) {
@@ -503,10 +511,13 @@ class SignalingClient(
                     if (shouldReconnect) Log.w(TAG, "WebSocket failure: ${t.javaClass.simpleName}: ${t.message}")
                     handleDisconnect()
                 } else if (!won.get()) {
+                    generateSequence(t) { it.cause }.filterIsInstance<HostTls.PinMismatchException>()
+                        .firstOrNull()?.let { mismatch.set(it.seen) }
                     Log.i(TAG, "Candidate ${index + 1}/$total unreachable: ${t.javaClass.simpleName}")
                     // Last candidate of the round failed: back off.
                     if (remaining.decrementAndGet() <= 0 && !won.get()) {
                         hostLocked = false
+                        unexpectedCertificate = mismatch.get()
                         handleDisconnect()
                     }
                 }
@@ -527,6 +538,7 @@ class SignalingClient(
                 reconnecting.set(false)
                 _lastReject.value = null
                 hostLocked = false
+                unexpectedCertificate = null
                 serverCapabilities = msg.msg.capabilities
                 connectedAddress?.let { onAuthenticated?.invoke(msg.msg, it) }
                 _state.value = State.CONNECTED

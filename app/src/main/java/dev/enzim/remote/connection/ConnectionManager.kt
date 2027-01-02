@@ -60,6 +60,8 @@ class ConnectionManager private constructor(private val app: Application) {
         val nearby: Boolean = false,
         /** Address of the live connection ("host:port"), when online. */
         val address: String? = null,
+        /** Another certificate answers at this computer's address, as after a new installation. */
+        val identityChanged: Boolean = false,
     ) {
         val hostId: String get() = host.hostId
         val name: String get() = host.name
@@ -104,7 +106,8 @@ class ConnectionManager private constructor(private val app: Application) {
             }
             jobs += scope.launch {
                 client.state.collect { state ->
-                    val status = when (state) {
+                    val identityChanged = state != SignalingClient.State.CONNECTED && answeredByUnknownComputer()
+                    val status = if (identityChanged) Status.NEEDS_PAIRING else when (state) {
                         SignalingClient.State.CONNECTED -> Status.ONLINE
                         // Keep retrying quietly, but after two failed rounds
                         // (~1.5 s) tell the user it is offline.
@@ -123,8 +126,15 @@ class ConnectionManager private constructor(private val app: Application) {
                         val slowRetries = client.currentReconnectAttempt() - 4
                         discoverInBackground(repeatSearch = slowRetries > 0 && slowRetries % 3 == 0)
                     }
-                    if (status == Status.NEEDS_PAIRING) store.markNeedsPairing(hostId, true)
-                    updateState(hostId) { it.copy(status = status, address = client.connectedAddress.takeIf { status == Status.ONLINE }) }
+                    // A changed identity is never saved: the paired computer may still come back.
+                    if (status == Status.NEEDS_PAIRING && !identityChanged) store.markNeedsPairing(hostId, true)
+                    updateState(hostId) {
+                        it.copy(
+                            status = status,
+                            address = client.connectedAddress.takeIf { status == Status.ONLINE },
+                            identityChanged = identityChanged,
+                        )
+                    }
                     catalogTimeout?.cancel()
                     if (status == Status.ONLINE) {
                         searched = false
@@ -180,6 +190,11 @@ class ConnectionManager private constructor(private val app: Application) {
                     }
                 }
             }
+        }
+
+        private fun answeredByUnknownComputer(): Boolean {
+            val seen = client.unexpectedCertificate ?: return false
+            return store.listPairedHosts().none { it.fingerprint.equals(seen, ignoreCase = true) }
         }
 
         private var catalogTimeout: Job? = null

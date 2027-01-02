@@ -160,6 +160,7 @@ class HostTlsTest {
             Thread.sleep(200)
             assertTrue("expected TLS handshake failure on pin mismatch: $outputLines", handshakeFailures.get() >= 1)
             assertTrue("mismatched pin must never send hello", capturedPayloads.isEmpty())
+            assertEquals(serverPin, mismatched.unexpectedCertificate)
             mismatched.destroy()
 
             val pinned = SignalingClient(

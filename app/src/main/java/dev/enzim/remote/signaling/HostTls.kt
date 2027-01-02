@@ -27,6 +27,9 @@ object HostTls {
     fun fingerprint(cert: java.security.cert.Certificate): String =
         MessageDigest.getInstance("SHA-256").digest(cert.encoded).joinToString("") { "%02x".format(it) }
 
+    /** The computer presented the certificate [seen] instead of the pinned one. */
+    class PinMismatchException(val seen: String) : CertificateException("certificate does not match the paired computer")
+
     /** Trust manager that enforces a pinned leaf certificate (or observes any during interactive pairing). */
     class PinningTrustManager(
         private val pin: String?,
@@ -51,7 +54,7 @@ object HostTls {
                 return
             }
             if (!isValidPin(pin) || !seen.equals(pin, ignoreCase = true)) {
-                throw CertificateException("certificate does not match the paired computer")
+                throw PinMismatchException(seen)
             }
         }
 

@@ -337,12 +337,16 @@ class MainActivity : AppCompatActivity() {
     private fun statusItem(state: HostState, list: List<HostState>): HomeItem? {
         if (state.status == Status.ONLINE || state.status == Status.CONNECTING) return null
         val alternative = list.firstOrNull { it.hostId != state.hostId && it.status == Status.ONLINE }
-        return HomeItem.Status(token = Triple(state.status, state.host.hasValidPin, alternative?.hostId), bind = { card ->
+        return HomeItem.Status(token = listOf(state.status, state.host.hasValidPin, state.identityChanged, alternative?.hostId), bind = { card ->
             if (state.status == Status.NEEDS_PAIRING) {
                 card.statusIcon.setImageResource(R.drawable.ic_phonelink)
                 card.statusTitle.text = getString(R.string.home_needs_pairing_title, state.name)
                 card.statusBody.setText(
-                    if (state.host.hasValidPin) R.string.home_needs_pairing_body else R.string.home_needs_pairing_unpinned_body,
+                    when {
+                        state.identityChanged -> R.string.home_needs_pairing_changed_body
+                        state.host.hasValidPin -> R.string.home_needs_pairing_body
+                        else -> R.string.home_needs_pairing_unpinned_body
+                    },
                 )
                 card.statusAction.setText(R.string.home_pair_again)
                 card.statusAction.setOnClickListener { repair(state) }
@@ -599,7 +603,8 @@ class MainActivity : AppCompatActivity() {
             PairingFlow.Target(
                 displayName = state.name,
                 addresses = state.host.addresses,
-                hostId = state.hostId.takeUnless { it.startsWith("legacy:") },
+                // A new installation has a new ID, so the old record stays beside it.
+                hostId = state.hostId.takeUnless { it.startsWith("legacy:") || state.identityChanged },
                 fingerprint = null,
                 replacingHostId = state.hostId.takeIf { it.startsWith("legacy:") },
             ),

@@ -46,6 +46,7 @@ class AddComputerActivity : AppCompatActivity() {
     private val adapter = ComputerRowAdapter(onClick = ::onNearbyClicked)
     private var nearbyByKey = emptyMap<String, dev.enzim.remote.signaling.Discovery.HostInfo>()
     private var pairedIds = emptySet<String>()
+    private var changedIds = emptySet<String>()
 
     private val scanLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val raw = result.data?.getStringExtra(PairingActivity.EXTRA_QR) ?: return@registerForActivityResult
@@ -108,6 +109,7 @@ class AddComputerActivity : AppCompatActivity() {
         hosts: List<ConnectionManager.HostState>,
     ) {
         pairedIds = hosts.filter { it.status != ConnectionManager.Status.NEEDS_PAIRING }.map { it.hostId }.toSet()
+        changedIds = hosts.filter { it.identityChanged }.map { it.hostId }.toSet()
         // One row per computer, even when it is advertised on several interfaces.
         val unique = nearby.groupBy { it.hostId.ifEmpty { it.name } }.mapValues { (_, list) ->
             list.first().copy(addresses = list.flatMap { it.addresses }.distinct())
@@ -157,7 +159,7 @@ class AddComputerActivity : AppCompatActivity() {
             PairingFlow.Target(
                 displayName = info.displayName,
                 addresses = info.connectAddresses,
-                hostId = info.hostId.ifEmpty { null },
+                hostId = info.hostId.takeUnless { it.isEmpty() || it in changedIds },
             ),
         )
     }
