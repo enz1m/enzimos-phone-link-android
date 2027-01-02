@@ -8,8 +8,9 @@ import android.view.View
 import android.view.inputmethod.BaseInputConnection
 
 /**
- * Append-only IME bridge. Only uncommitted composition is mirrored locally;
- * the remote editor's text and selection are not available to Android.
+ * IME bridge. Only the uncommitted composition is mirrored locally; the remote
+ * editor's text and selection are not available to Android. The composition is
+ * sent as it changes, so handing the app back mid-word keeps what was typed.
  */
 class RemoteInputConnection(
     targetView: View,
@@ -18,6 +19,7 @@ class RemoteInputConnection(
     // Full-editor mode prevents BaseInputConnection from synthesizing key events
     // for text that we already send through the control channel.
     private val draft = SpannableStringBuilder()
+    private var remoteDraft = ""
     private var closed = false
     private val localKeyUps = mutableSetOf<Int>()
 
@@ -35,7 +37,9 @@ class RemoteInputConnection(
 
     override fun setComposingText(text: CharSequence?, newCursorPosition: Int): Boolean {
         if (closed || text == null) return false
-        return super.setComposingText(text, newCursorPosition)
+        val result = super.setComposingText(text, newCursorPosition)
+        syncDraft()
+        return result
     }
 
     override fun finishComposingText(): Boolean {
@@ -73,6 +77,7 @@ class RemoteInputConnection(
         val result = if (codePoints) super.deleteSurroundingTextInCodePoints(before, after)
             else super.deleteSurroundingText(before, after)
         if (result) {
+            syncDraft()
             repeat((before - localBefore).coerceAtLeast(0)) { tapKey(14) }
             repeat((after - localAfter).coerceAtLeast(0)) { tapKey(111) }
         }
@@ -96,6 +101,7 @@ class RemoteInputConnection(
                 event.keyCode == KeyEvent.KEYCODE_FORWARD_DEL && end < draft.length ->
                     draft.delete(end, Character.offsetByCodePoints(draft, end, 1))
             }
+            syncDraft()
             localKeyUps.add(event.keyCode)
             return true
         }
@@ -115,14 +121,24 @@ class RemoteInputConnection(
     }
 
     private fun flushDraft() {
-        val text = draft.toString()
+        syncDraft()
         clearDraft()
-        if (text.isNotEmpty()) sendCommitted(text)
+    }
+
+    /** Replaces only the part of the remote copy that differs from the draft. */
+    private fun syncDraft() {
+        val text = draft.toString().replace("\r\n", "\n").replace('\r', '\n')
+        var same = remoteDraft.commonPrefixWith(text).length
+        if (same > 0 && same < maxOf(remoteDraft.length, text.length) && remoteDraft[same - 1].isHighSurrogate()) same--
+        repeat(remoteDraft.codePointCount(same, remoteDraft.length)) { tapKey(14) }
+        if (same < text.length) sendCommitted(text.substring(same))
+        remoteDraft = text
     }
 
     private fun clearDraft() {
         removeComposingSpans(draft)
         draft.clear()
+        remoteDraft = ""
         Selection.setSelection(draft, 0)
     }
 

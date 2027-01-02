@@ -18,7 +18,6 @@ class StreamInputFinishTest {
         surface.onTextMessage = { messages.add(it) }
         val connection = surface.onCreateInputConnection(EditorInfo())
         assertTrue(connection.setComposingText("draft", 1))
-        assertTrue(messages.isEmpty())
         surface.finishInput()
         assertEquals(1, messages.size)
         assertTrue(messages.single().contains("draft"))

@@ -30,17 +30,23 @@ class RemoteInputConnectionTest {
         assertEquals("", c.getTextBeforeCursor(100, 0).toString())
     }
 
-    @Test fun compositionUpdatesCommitExactlyOnce() {
+    @Test fun compositionIsSentOnceAsItChanges() {
         val c = connection()
         listOf("h", "he", "hello").forEach { c.setComposingText(it, 1) }
-        assertTrue(sent.isEmpty())
         assertEquals("hello", c.getTextBeforeCursor(20, 0).toString())
         c.commitText("hello", 1)
         c.finishComposingText()
-        assertEquals(listOf(text("hello")), sent)
+        assertEquals(listOf(text("h"), text("e"), text("llo")), sent)
     }
 
-    @Test fun closeDiscardsDraftAndRejectsLateImeCalls() {
+    @Test fun correctionReplacesOnlyTheChangedEnd() {
+        val c = connection()
+        c.setComposingText("hte", 1)
+        c.commitText("he ", 1)
+        assertEquals(listOf(text("hte"), key(14, true), key(14, false), key(14, true), key(14, false), text("e ")), sent)
+    }
+
+    @Test fun closeKeepsWhatWasTypedAndRejectsLateImeCalls() {
         val c = connection()
         c.setComposingText("draft", 1)
         c.closeConnection()
@@ -49,7 +55,7 @@ class RemoteInputConnectionTest {
         assertFalse(c.finishComposingText())
         assertFalse(c.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_A)))
         assertFalse(c.deleteSurroundingText(1, 0))
-        assertTrue(sent.isEmpty())
+        assertEquals(listOf(text("draft")), sent)
     }
 
     @Test fun editorRestartClosesTheOldConnection() {
@@ -60,6 +66,6 @@ class RemoteInputConnectionTest {
         val second = view.onCreateInputConnection(EditorInfo())
         assertFalse(first.commitText("stale", 1))
         second.commitText("new", 1)
-        assertEquals(listOf(text("new")), sent)
+        assertEquals(listOf(text("old"), text("new")), sent)
     }
 }
