@@ -46,6 +46,14 @@ class RemoteInputConnectionTest {
         assertEquals(listOf(text("hte"), key(14, true), key(14, false), key(14, true), key(14, false), text("e ")), sent)
     }
 
+    @Test fun deletingBeforeTheUnfinishedWordKeepsTheWord() {
+        val c = connection()
+        c.setComposingText("ab", 1)
+        sent.clear()
+        c.deleteSurroundingText(1, 0)
+        assertEquals(List(3) { listOf(key(14, true), key(14, false)) }.flatten() + text("ab"), sent)
+    }
+
     @Test fun closeKeepsWhatWasTypedAndRejectsLateImeCalls() {
         val c = connection()
         c.setComposingText("draft", 1)

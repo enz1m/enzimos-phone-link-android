@@ -77,8 +77,13 @@ class RemoteInputConnection(
         val result = if (codePoints) super.deleteSurroundingTextInCodePoints(before, after)
             else super.deleteSurroundingText(before, after)
         if (result) {
+            val missing = before - localBefore
+            if (missing > 0) {
+                // The unfinished word already follows that text on the computer.
+                repeat(remoteDraft.codePointCount(0, remoteDraft.length) + missing) { tapKey(14) }
+                remoteDraft = ""
+            }
             syncDraft()
-            repeat((before - localBefore).coerceAtLeast(0)) { tapKey(14) }
             repeat((after - localAfter).coerceAtLeast(0)) { tapKey(111) }
         }
         return result
