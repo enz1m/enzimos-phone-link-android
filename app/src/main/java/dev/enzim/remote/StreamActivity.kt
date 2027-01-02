@@ -2009,7 +2009,7 @@ class StreamActivity : AppCompatActivity() {
         val size = keyboardView?.size(width) ?: if (fixedCanvas) {
             dev.enzim.remote.video.VideoLayout.fitWorkArea(videoWidth, videoHeight,
                 contentResize?.height?.coerceIn(1, videoHeight) ?: videoHeight, width, height,
-                fill && !imeVisible && !secondDisplay && target.width == videoWidth && target.height == videoHeight)
+                fill && !secondDisplay)
         } else dev.enzim.remote.video.VideoLayout.fit(videoWidth, videoHeight, width, height, false)
         if (keyboardView != null && !desktopKeyboardAnchored && height < size.height) {
             setVideoZoom(keyboardView.focused(size, width, height))
